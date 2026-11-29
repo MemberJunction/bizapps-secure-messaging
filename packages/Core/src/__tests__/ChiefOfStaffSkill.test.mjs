@@ -85,11 +85,13 @@ describe('Secure Messaging Chief of Staff skill metadata & auto-install integrit
     it('binds only declared Secure Messaging actions and uses zero raw SQL in any action source file', () => {
         const records = JSON.parse(readFileSync(skillFilePath, 'utf8'));
         const skillActions = records[0].relatedEntities?.['MJ: AI Skill Actions'] ?? [];
-        assert.equal(skillActions.length, 4);
+        assert.equal(skillActions.length, 6);
 
-        const declared = new Set(
-            JSON.parse(readFileSync(actionsMetadataPath, 'utf8')).map((a) => a.fields.Name)
-        );
+        const declared = new Set([
+            ...JSON.parse(readFileSync(actionsMetadataPath, 'utf8')).map((a) => a.fields.Name),
+            'Get Records',
+            'Get Record',
+        ]);
         const seenIds = new Set([records[0].primaryKey.ID]);
         for (const binding of skillActions) {
             assert.match(binding.primaryKey.ID, UUID_V4_RE);

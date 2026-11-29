@@ -2071,3 +2071,12 @@ Use this architectural rubric when deciding where user-authored text or document
 - **Keep `SecureMessage.Content` and `FileRequest.Instructions` relational**: Never migrate transactional message bodies or file-request prompts into `MJ: Artifacts` or `MJ: Comments`. They require direct relational filtering, ordering, search indexing, and bounded per-thread window reads (`SecureMessagingEngineBase.Instance.LoadThreadWindow`).
 - **Keep `MJ: Comments` separate from external portal threads**: External contact exchanges belong in `Secure Threads` / `Secure Messages` with portal session isolation and auditability — never conflate internal `MJ: Comments` with external client messages.
 - **Full feature specification**: See [`.mj/specs/ng-artifacts-in-place-preview/spec.md`](.mj/specs/ng-artifacts-in-place-preview/spec.md) and [`AGENTS.md`](AGENTS.md).
+
+---
+
+## More Cheese (ICF) Showcase, Live Integration & README Screenshots
+
+- **Seed script**: `pnpm run seed:showcase` (`scripts/seed-more-cheese-secure-messaging.mjs`) — idempotent International Cheese Federation (ICF) confidential portal dataset over live `MJAPI` GraphQL (`claire.dubois@morecheese.org` presenter + external jurors & creamery contacts).
+- **Live integration suite**: `pnpm run test:integration:live` (`test-harnesses/integration-live.mjs`) — live CRUD (`SecureThread`, `SecureMessage`, `FileRequest`, `PortalMagicLink`), multi-persona GraphQL wire permissions, and live-LLM Chief of Staff verification.
+- **Screenshot refresh skill**: `.claude/skills/refresh-readme-screenshots/SKILL.md` (mirrored in `.agents/skills/refresh-readme-screenshots/SKILL.md`) and `docs/README_SCREENSHOTS_PLAYBOOK.md`. Run `pnpm run screenshots:refresh` after UI updates.
+- **Public showcase guide**: `docs/SHOWCASE_GUIDE.md`.
