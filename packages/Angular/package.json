@@ -67,6 +67,7 @@
     "@mj-biz-apps/common-entities": "5.34.0",
     "@types/node": "^22.0.0",
     "jsdom": "26.1.0",
+    "pdfjs-dist": "^4.10.38",
     "rxjs": "^7.8.2",
     "typescript": "^5.9.3",
     "vitest": "^4.0.18",

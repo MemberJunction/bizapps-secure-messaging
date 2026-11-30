@@ -235,7 +235,7 @@ describe('SecureMessagingExecutiveComponent (MJ UI Primitives)', () => {
         Content: 'Inspection audit failed check.',
         IsSecure: true,
         Status: 'Failed',
-        ReceivedAt: new Date().toISOString(),
+        ReceivedAt: new Date(Date.now() - 60_000).toISOString(),
         IsStarred: false,
         IsImported: false,
         SourceChannel: 'Portal',
