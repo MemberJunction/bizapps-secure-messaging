@@ -19,7 +19,82 @@
     ]
   },
   "relatedEntities": {
-    "MJ: Application Entities": []
+    "MJ: Application Entities": [],
+    "MJ: Components": [
+      {
+        "fields": {
+          "ApplicationID": "@parent:ID",
+          "Name": "SecureMessagingUnreadThreadsWidget",
+          "Namespace": "SecureMessaging/Widgets",
+          "Version": "1.0.0",
+          "Title": "Unread Threads",
+          "Description": "Active secure messaging threads with unread client replies and recent message previews.",
+          "Type": "Widget",
+          "Status": "Published",
+          "ApprovalStatus": "Approved",
+          "ExecutionMode": "Compiled",
+          "DriverClass": "SecureMessagingUnreadThreadsWidget",
+          "Icon": "fa-solid fa-envelope-open-text",
+          "Category": "Secure Messaging",
+          "SupportedSurfaces": "home,dashboard,desktop-widget",
+          "Specification": {
+            "name": "SecureMessagingUnreadThreadsWidget",
+            "namespace": "SecureMessaging/Widgets",
+            "version": "1.0.0",
+            "title": "Unread Threads",
+            "description": "Active secure messaging threads with unread client replies and recent message previews.",
+            "type": "widget",
+            "driverClass": "SecureMessagingUnreadThreadsWidget",
+            "defaultColSpan": 6,
+            "supportedSurfaces": [
+              "home",
+              "dashboard",
+              "desktop-widget"
+            ]
+          }
+        },
+        "primaryKey": {
+          "ID": "947BCC6B-4AC3-404A-8314-EBA1CDAF80A8"
+        }
+      },
+      {
+        "fields": {
+          "ApplicationID": "@parent:ID",
+          "Name": "SecureMessagingActionQueueWidget",
+          "Namespace": "SecureMessaging/Widgets",
+          "Version": "1.0.0",
+          "Title": "Action Queue",
+          "Description": "Pending file requests and e-signature requests awaiting external completion or review.",
+          "Type": "Widget",
+          "Status": "Published",
+          "ApprovalStatus": "Approved",
+          "ExecutionMode": "Compiled",
+          "DriverClass": "SecureMessagingActionQueueWidget",
+          "Icon": "fa-solid fa-shield-halved",
+          "Category": "Secure Messaging",
+          "SupportedSurfaces": "home,dashboard,mobile,tray",
+          "Specification": {
+            "name": "SecureMessagingActionQueueWidget",
+            "namespace": "SecureMessaging/Widgets",
+            "version": "1.0.0",
+            "title": "Action Queue",
+            "description": "Pending file requests and e-signature requests awaiting external completion or review.",
+            "type": "widget",
+            "driverClass": "SecureMessagingActionQueueWidget",
+            "defaultColSpan": 6,
+            "supportedSurfaces": [
+              "home",
+              "dashboard",
+              "mobile",
+              "tray"
+            ]
+          }
+        },
+        "primaryKey": {
+          "ID": "D5B6956C-F923-43EA-AF2F-F36ADF111AE0"
+        }
+      }
+    ]
   },
   "primaryKey": {
     "ID": "1D153638-D221-4BED-B1DD-942F40EDAC83"
