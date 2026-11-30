@@ -362,4 +362,109 @@ describe('SecureMessagingClientWorkspaceComponent (MJ UI Primitives)', () => {
     component.back();
     expect(closeSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('captures previewTriggerElement from mj-row AfterSelect and restores focus on closeDocPreview()', async () => {
+    vi.spyOn(RunView, 'FromMetadataProvider').mockReturnValue(new WorkspaceMockRunView());
+
+    const fixture = setupWorkspaceFixture();
+    const hostEl = fixture.nativeElement as HTMLElement;
+    const component = fixture.componentInstance;
+    component.Provider = createMockProvider();
+    component.contactId = 'person-1';
+    component.initialMode = 'advanced';
+    component.suppressToasts = true;
+    fixture.detectChanges();
+    await flushAsync();
+    fixture.detectChanges();
+
+    document.body.appendChild(hostEl);
+    component.setTab('docs');
+    fixture.detectChanges();
+
+    const docRow = hostEl.querySelector('mj-row[data-doc-id="mf-1"]') as HTMLElement | null;
+    expect(docRow).not.toBeNull();
+    const focusSpy = vi.spyOn(docRow!, 'focus');
+
+    docRow!.click();
+    fixture.detectChanges();
+
+    expect(component.previewDoc?.artifactId).toBe('ART-77');
+    expect(component.previewTriggerElement).toBe(docRow);
+
+    const previewStubDebug = fixture.debugElement.query((el) => el.name === 'mj-secure-messaging-artifact-preview');
+    expect(previewStubDebug).not.toBeNull();
+    expect((previewStubDebug.componentInstance as ArtifactPreviewStub).TriggerElement).toBe(docRow);
+
+    const otherButton = document.createElement('button');
+    document.body.appendChild(otherButton);
+    otherButton.focus();
+    expect(document.activeElement).toBe(otherButton);
+
+    component.closeDocPreview();
+    expect(component.previewDoc).toBeNull();
+    expect(component.previewTriggerElement).toBeNull();
+    expect(focusSpy).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(docRow);
+  });
+
+  it('captures previewTriggerElement when openDoc() is invoked via keyboard Enter on a focused mj-row', async () => {
+    vi.spyOn(RunView, 'FromMetadataProvider').mockReturnValue(new WorkspaceMockRunView());
+
+    const fixture = setupWorkspaceFixture();
+    const hostEl = fixture.nativeElement as HTMLElement;
+    const component = fixture.componentInstance;
+    component.Provider = createMockProvider();
+    component.contactId = 'person-1';
+    component.initialMode = 'advanced';
+    component.suppressToasts = true;
+    fixture.detectChanges();
+    await flushAsync();
+    fixture.detectChanges();
+
+    document.body.appendChild(hostEl);
+    component.setTab('docs');
+    fixture.detectChanges();
+
+    const docRow = hostEl.querySelector('mj-row[data-doc-id="mf-1"]') as HTMLElement | null;
+    expect(docRow).not.toBeNull();
+    docRow!.focus();
+    expect(document.activeElement).toBe(docRow);
+
+    docRow!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+
+    expect(component.previewDoc?.artifactId).toBe('ART-77');
+    expect(component.previewTriggerElement).toBe(docRow);
+
+    const previewStubDebug = fixture.debugElement.query((el) => el.name === 'mj-secure-messaging-artifact-preview');
+    const otherButton = document.createElement('button');
+    document.body.appendChild(otherButton);
+    otherButton.focus();
+
+    (previewStubDebug.componentInstance as ArtifactPreviewStub).Closed.emit();
+    expect(component.previewDoc).toBeNull();
+    expect(component.previewTriggerElement).toBeNull();
+    expect(document.activeElement).toBe(docRow);
+  });
+
+  it('falls back to downloadDoc without setting previewTriggerElement when artifactId is absent', async () => {
+    const fixture = setupWorkspaceFixture();
+    const component = fixture.componentInstance;
+    const downloadSpy = vi.spyOn(component, 'downloadDoc').mockResolvedValue();
+
+    component.openDoc({
+      id: 'mf-bin',
+      filename: 'Scan.pdf',
+      contentType: 'application/pdf',
+      size: 1024,
+      sub: '1 KB',
+      iconClass: 'ic-pdf',
+      artifactId: null,
+      fileId: 'file-bin',
+    });
+
+    expect(component.previewDoc).toBeNull();
+    expect(component.previewTriggerElement).toBeNull();
+    expect(downloadSpy).toHaveBeenCalledTimes(1);
+  });
 });

@@ -1,4 +1,17 @@
-import { Component, OnInit, Inject, Input, Output, EventEmitter, ChangeDetectorRef } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  Inject,
+  Optional,
+  Input,
+  Output,
+  EventEmitter,
+  ChangeDetectorRef,
+  ElementRef,
+  QueryList,
+  ViewChildren,
+} from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { CompositeKey, IMetadataProvider, Metadata, RunView, RunViewParams } from '@memberjunction/core';
 import { UserInfoEngine } from '@memberjunction/core-entities';
 import { GraphQLDataProvider, GraphQLFileStorageClient, GraphQLActionClient } from '@memberjunction/graphql-dataprovider';
@@ -336,7 +349,13 @@ const ADV_PREF_KEY = 'sm.workspace.advanced';
         <div class="panel-head"><i class="fa-solid fa-folder accent-i" aria-hidden="true"></i><h3>All documents</h3></div>
         <div class="panel-body">
           @for (d of docs; track d.id) {
-            <mj-row class="row" Density="md" [Interactive]="true" (AfterSelect)="openDoc(d)">
+            <mj-row
+              #docRow
+              class="row"
+              Density="md"
+              [Interactive]="true"
+              [attr.data-doc-id]="d.id"
+              (AfterSelect)="openDoc(d, resolveDocRowElement(d.id))">
               <span mjRowLeading class="ic" [ngClass]="d.iconClass" aria-hidden="true"><i class="fa-solid" [ngClass]="docIcon(d)"></i></span>
               <span mjRowContent class="row-main">
                 <div class="row-title">
@@ -583,7 +602,13 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
   /** Portal session IDs belonging to this contact (captured in Wave 1 to avoid redundant audit queries). */
   private sessionIds: string[] = [];
 
-  constructor(@Inject(ChangeDetectorRef) private cdr: ChangeDetectorRef) {}
+  @ViewChildren('docRow', { read: ElementRef })
+  private docRowRefs?: QueryList<ElementRef<HTMLElement>>;
+
+  constructor(
+    @Inject(ChangeDetectorRef) private cdr: ChangeDetectorRef,
+    @Optional() @Inject(DOCUMENT) private doc: Document | null = null,
+  ) {}
 
   async ngOnInit(): Promise<void> {
     // initialMode (host override) wins over the persisted preference.
@@ -634,6 +659,7 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
   setTab(t: WorkspaceTab): void {
     if (this.mode !== 'advanced' && ADVANCED_TABS.includes(t)) return; // guard hidden tabs
     this.tab = t;
+    this.cdr.markForCheck();
   }
 
   /** Return to the Executive Inbox (the host/coordinator clears the contact context). */
@@ -1113,11 +1139,33 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
 
   /* ───────── Documents ───────── */
 
-  openDoc(d: DocRow, event?: Event): void {
+  /** Resolves the native `<mj-row>` element for a document row to support keyboard focus restoration. */
+  resolveDocRowElement(docId: string): HTMLElement | null {
+    const match = this.docRowRefs?.find(
+      (ref) => ref.nativeElement.getAttribute('data-doc-id') === docId,
+    );
+    if (match) {
+      return match.nativeElement;
+    }
+    const active = this.doc?.activeElement;
+    if (active instanceof HTMLElement && active !== this.doc?.body) {
+      return active;
+    }
+    return null;
+  }
+
+  openDoc(d: DocRow, trigger?: Event | HTMLElement | null): void {
     const artifactId = d.artifactId?.trim() || null;
     if (artifactId) {
-      this.previewTriggerElement =
-        event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+      let triggerEl: HTMLElement | null = null;
+      if (trigger instanceof HTMLElement) {
+        triggerEl = trigger;
+      } else if (trigger?.currentTarget instanceof HTMLElement) {
+        triggerEl = trigger.currentTarget;
+      } else {
+        triggerEl = this.resolveDocRowElement(d.id);
+      }
+      this.previewTriggerElement = triggerEl;
       this.previewDoc = { ...d, artifactId };
       this.cdr.detectChanges();
       return;
@@ -1127,9 +1175,14 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
 
   closeDocPreview(): void {
     if (!this.previewDoc) return;
+    const trigger = this.previewTriggerElement;
     this.previewDoc = null;
     this.previewTriggerElement = null;
     this.cdr.detectChanges();
+    const active = this.doc?.activeElement;
+    if (trigger && trigger.isConnected && typeof trigger.focus === 'function' && active !== trigger) {
+      trigger.focus();
+    }
   }
 
   onPreviewDownloadRequested(): void {
