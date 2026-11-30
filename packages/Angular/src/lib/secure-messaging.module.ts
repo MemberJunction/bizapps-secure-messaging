@@ -28,6 +28,8 @@ import { SecureMessagingClientWorkspaceComponent } from './secure-messaging-clie
 import { SecureMessagingActionPanelComponent } from './secure-messaging-action-panel.component';
 import { SecureMessagingFieldPlacerComponent } from './secure-messaging-field-placer.component';
 import { SecureMessagingResource } from './secure-messaging-executive.resource';
+import { SecureMessagingUnreadThreadsWidgetComponent } from './widgets/unread-threads-widget.component';
+import { SecureMessagingActionQueueWidgetComponent } from './widgets/action-queue-widget.component';
 // Side-effect import: triggers @RegisterClass for SecureMessagingApplication
 import './secure-messaging.application';
 
@@ -60,11 +62,15 @@ import './secure-messaging.application';
     MJRowTrailingDirective,
     MJIconComponent,
     GeneratedFormsModule,
-    SecureMessagingArtifactPreviewComponent
+    SecureMessagingArtifactPreviewComponent,
+    SecureMessagingUnreadThreadsWidgetComponent,
+    SecureMessagingActionQueueWidgetComponent
   ],
   exports: [
     GeneratedFormsModule,
     SecureMessagingArtifactPreviewComponent,
+    SecureMessagingUnreadThreadsWidgetComponent,
+    SecureMessagingActionQueueWidgetComponent,
     SecureMessagingExecutiveComponent,
     SecureMessagingClientWorkspaceComponent,
     SecureMessagingActionPanelComponent,

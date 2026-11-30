@@ -3,8 +3,8 @@
   "version": "6.3.0-edge.1",
   "description": "MJ Secure Messaging Angular components - Executive Inbox, Client Workspace, action panel, and the shared conversation UI. Includes the client bootstrap for MJ Explorer.",
   "type": "module",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
+  "main": "dist/public-api.js",
+  "types": "dist/public-api.d.ts",
   "publishConfig": {
     "access": "public"
   },
@@ -30,6 +30,7 @@
     "@memberjunction/core-entities": "^6.3.0-edge.1",
     "@memberjunction/global": "^6.3.0-edge.1",
     "@memberjunction/graphql-dataprovider": "^6.3.0-edge.1",
+    "@memberjunction/interactive-component-types": "^6.3.0-edge.1",
     "@memberjunction/ng-artifacts": "^6.3.0-edge.1",
     "@memberjunction/ng-base-application": "^6.3.0-edge.1",
     "@memberjunction/ng-dashboard-viewer": "^6.3.0-edge.1",
@@ -56,6 +57,7 @@
     "@memberjunction/core-entities": "6.3.0-edge.1",
     "@memberjunction/global": "6.3.0-edge.1",
     "@memberjunction/graphql-dataprovider": "6.3.0-edge.1",
+    "@memberjunction/interactive-component-types": "^6.3.0-edge.1",
     "@memberjunction/actions-base": "6.3.0-edge.1",
     "@memberjunction/ng-artifacts": "6.3.0-edge.1",
     "@memberjunction/ng-base-application": "6.3.0-edge.1",
