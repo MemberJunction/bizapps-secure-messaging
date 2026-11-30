@@ -7,10 +7,10 @@ Angular client package for **MJ Secure Messaging**, providing the MJ Explorer st
 | Component / Export | Selector | Purpose |
 | --- | --- | --- |
 | `SecureMessagingResource` | `mj-secure-messaging-resource` | Registered `BaseResourceComponent` entry point wrapped in `<mj-page-layout>` chrome; coordinates Inbox and Client Workspace views with query-param round-tripping and `NotifyLoadComplete()`. |
-| `SecureMessagingExecutiveComponent` | `mj-secure-messaging-executive` | Staff triage inbox, thread conversation viewer, compose modal, and attachment bar. |
-| `SecureMessagingClientWorkspaceComponent` | `mj-secure-messaging-client-workspace` | Contact 360 workspace unifying threads, file requests, signature requests, documents, portal session controls, and audit trail. User mode preference persists via `UserInfoEngine.Instance`. |
+| `SecureMessagingExecutiveComponent` | `mj-secure-messaging-executive` | Staff triage inbox, thread conversation viewer, compose modal, and attachment bar built on MJ UI Primitives (`mj-surface`, `mj-stat-tile`, `mj-card`, `mj-row`, `mj-badge`, `mj-icon`) with Markdown-stripped list/thread previews. |
+| `SecureMessagingClientWorkspaceComponent` | `mj-secure-messaging-client-workspace` | Contact 360 workspace unifying threads, file requests, signature requests, documents, portal session controls, and audit trail using frameless `mj-surface` regions, `mj-stat-tile` KPIs, `mj-card` panels, and `mj-row` lists. User mode preference persists via `UserInfoEngine.Instance`. |
 | `SecureMessagingArtifactPreviewComponent` | `mj-secure-messaging-artifact-preview` | Standalone, theme-native slide-over/modal preview host wrapping `<mj-artifact-viewer-panel>` from `@memberjunction/ng-artifacts`. |
-| `SecureMessagingActionPanelComponent` | `mj-secure-messaging-action-panel` | Shared staff action panel for requesting files and sending documents for e-signature. |
+| `SecureMessagingActionPanelComponent` | `mj-secure-messaging-action-panel` | Shared staff action panel for requesting files and sending documents for e-signature wrapped in a frameless `mj-surface` and elevated `mj-card` with `mj-row`, `mj-badge`, and `mj-icon`. |
 | `ConversationComponent` | `sm-conversation` | Shared thread conversation surface consuming `SECURE_MESSAGING_DATA_SOURCE`. |
 | `LoadSecureMessagingClient()` | — | OpenApp `startupExport` anchoring `SecureMessagingApplication`, `SecureMessagingResource`, `CLASS_REGISTRATIONS`, and all 6 generated `BaseFormComponent` subclasses in `MJGlobal.Instance.ClassFactory`. |
 
@@ -47,6 +47,15 @@ Angular client package for **MJ Secure Messaging**, providing the MJ Explorer st
 - **Stale-load cancellation**: Rapidly switching between attachments or dismissing mid-fetch invalidates older in-flight `MJ: Artifact Versions` checks via a monotonic load token.
 - **Theme-native unavailable state**: If an attachment's `ArtifactID` has no accessible version (deleted or RLS-restricted), the host renders a clean theme-native empty/error panel with zero console errors and an optional download fallback.
 - **Keyboard accessibility**: Implements `role="dialog"`, `aria-modal="true"`, Escape-to-close dismissal (`document:keydown`), backdrop/close-button dismissal, and keyboard focus restoration to the triggering attachment element on close.
+
+## MJ UI Primitives Adoption (`@memberjunction/ui-primitives-core`)
+
+`packages/Angular/package.json` declares `@memberjunction/ui-primitives-core` (`^6.3.0-edge.1`) and `@memberjunction/ng-dashboard-viewer` (`^6.3.0-edge.1`) in `peerDependencies` and `devDependencies` alongside caret-pinned `@angular/*` packages (`^21.2.22` / `^21.2.14`). `SecureMessagingModule` imports the standalone Angular primitives from `@memberjunction/ui-primitives-core/angular`:
+
+- **Frameless Page & Hero/KPI Wrappers (`mj-surface`)**: Outer containers in `SecureMessagingExecutiveComponent` (`.sm-exec-surface`, `.exec-kpi-surface`), `SecureMessagingClientWorkspaceComponent` (`.ws-page-surface`, `.ws-hero-surface`, `.ws-kpi-surface`), and `SecureMessagingActionPanelComponent` (`.action-panel-surface`) use `<mj-surface Level="bare" [Frameless]="true" Padding="none">` so no unintended outer borders, fills, or layout shifts are introduced.
+- **Cards & KPIs (`mj-card`, `mj-stat-tile`)**: Content panels, workspace contact header, attachment bar, compose dialog, and action panel card use `<mj-card>` (`mjCardHeader`, `mjCardBody`, `mjCardFooter`); interactive executive triage KPIs (`Unread`, `Review`, `Files`) and 5 workspace KPIs use `<mj-stat-tile>`.
+- **Semantic Lists & Badges (`mj-row`, `mj-badge`)**: Navigation items, thread rows, workspace thread/request/document/signature/audit rows, and picked-document rows use `<mj-row>` with `mjRowLeading`, `mjRowContent`, and `mjRowTrailing` slots (`[Interactive]="false"` when a row embeds interactive action buttons to maintain WCAG 4.1.2 compliance) paired with `<mj-badge>` status pills.
+- **Iconography & Plain-Text Previews (`mj-icon`, FA6 Free Solid)**: Status and notice glyphs use `<mj-icon>` built-in SVGs (`check`, `info`, `alert-triangle`) and Font Awesome 6 Free Solid (`fa-solid`) classes only — zero FA Pro or non-solid classes. `stripMarkdown`, `stripMarkdownPreservingLines`, and `stripMarkdownPreview` strip raw Markdown headings, bold/italic markers, code ticks, and links from triage cards, subject previews, and workspace summaries.
 
 ## Design Tokens (`--mj-*`)
 

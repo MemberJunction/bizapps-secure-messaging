@@ -9,10 +9,16 @@ import { BaseFormComponent } from '@memberjunction/ng-base-forms';
 import { BaseResourceComponent } from '@memberjunction/ng-shared';
 import { describe, expect, it, vi } from 'vitest';
 
-// Avoid loading heavy browser-only plugin bundles (AgGrid/CodeMirror/Mermaid) inside jsdom
+// Avoid loading heavy browser-only plugin bundles (AgGrid/CodeMirror/Mermaid/pdfjs) inside jsdom
 // while keeping all real @RegisterClass(BaseFormComponent | BaseResourceComponent | BaseApplication) decorators live.
 vi.mock('@memberjunction/ng-artifacts', () => ({
   ArtifactsModule: class MockArtifactsModule {},
+}));
+vi.mock('../lib/secure-messaging.module.ts', () => ({
+  SecureMessagingModule: class MockSecureMessagingModule {},
+}));
+vi.mock('../lib/secure-messaging-field-placer.component.ts', () => ({
+  SecureMessagingFieldPlacerComponent: class MockSecureMessagingFieldPlacerComponent {},
 }));
 
 import { LoadSecureMessagingClient } from '../index';

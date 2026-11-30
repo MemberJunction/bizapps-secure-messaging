@@ -3,6 +3,23 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ArtifactsModule } from '@memberjunction/ng-artifacts';
 import { MJPageLayoutComponent } from '@memberjunction/ng-ui-components';
+import {
+  MJBadgeComponent,
+  MJCardBodyDirective,
+  MJCardComponent,
+  MJCardFooterDirective,
+  MJCardHeaderDirective,
+  MJIconComponent,
+  MJRowComponent,
+  MJRowContentDirective,
+  MJRowLeadingDirective,
+  MJRowTrailingDirective,
+  MJStatTileComponent,
+  MJSurfaceBodyDirective,
+  MJSurfaceComponent,
+  MJSurfaceFooterDirective,
+  MJSurfaceHeaderDirective,
+} from '@memberjunction/ui-primitives-core/angular';
 
 import { GeneratedFormsModule } from './generated/generated-forms.module';
 import { SecureMessagingArtifactPreviewComponent } from './secure-messaging-artifact-preview.component';
@@ -27,6 +44,21 @@ import './secure-messaging.application';
     FormsModule,
     ArtifactsModule,
     MJPageLayoutComponent,
+    MJSurfaceComponent,
+    MJSurfaceHeaderDirective,
+    MJSurfaceBodyDirective,
+    MJSurfaceFooterDirective,
+    MJCardComponent,
+    MJCardHeaderDirective,
+    MJCardBodyDirective,
+    MJCardFooterDirective,
+    MJStatTileComponent,
+    MJBadgeComponent,
+    MJRowComponent,
+    MJRowLeadingDirective,
+    MJRowContentDirective,
+    MJRowTrailingDirective,
+    MJIconComponent,
     GeneratedFormsModule,
     SecureMessagingArtifactPreviewComponent
   ],
