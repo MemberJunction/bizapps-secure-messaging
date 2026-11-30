@@ -12,7 +12,10 @@ Angular client package for **MJ Secure Messaging**, providing the MJ Explorer st
 | `SecureMessagingArtifactPreviewComponent` | `mj-secure-messaging-artifact-preview` | Standalone, theme-native slide-over/modal preview host wrapping `<mj-artifact-viewer-panel>` from `@memberjunction/ng-artifacts`. |
 | `SecureMessagingActionPanelComponent` | `mj-secure-messaging-action-panel` | Shared staff action panel for requesting files and sending documents for e-signature wrapped in a frameless `mj-surface` and elevated `mj-card` with `mj-row`, `mj-badge`, and `mj-icon`. |
 | `ConversationComponent` | `sm-conversation` | Shared thread conversation surface consuming `SECURE_MESSAGING_DATA_SOURCE`. |
-| `LoadSecureMessagingClient()` | — | OpenApp `startupExport` anchoring `SecureMessagingApplication`, `SecureMessagingResource`, `CLASS_REGISTRATIONS`, and all 6 generated `BaseFormComponent` subclasses in `MJGlobal.Instance.ClassFactory`. |
+| `SecureMessagingUnreadThreadsWidgetComponent` | `mj-secure-messaging-unread-threads-widget` | Compiled `BaseDashboardPart` widget (`SecureMessagingUnreadThreadsWidget`) surfacing unread thread counts and Markdown-stripped message previews. |
+| `SecureMessagingActionQueueWidgetComponent` | `mj-secure-messaging-action-queue-widget` | Compiled `BaseDashboardPart` widget (`SecureMessagingActionQueueWidget`) surfacing pending file requests and e-signature requests with urgency badges. |
+| `LoadSecureMessagingWidgets()` | — | Tree-shaking retention helper anchoring both compiled `BaseDashboardPart` widgets in `MJGlobal.Instance.ClassFactory`. |
+| `LoadSecureMessagingClient()` | — | OpenApp `startupExport` anchoring `SecureMessagingApplication`, `SecureMessagingResource`, `CLASS_REGISTRATIONS`, compiled dashboard widgets, and all 6 generated `BaseFormComponent` subclasses in `MJGlobal.Instance.ClassFactory`. |
 
 ## In-Place Artifact Preview Host (`<mj-secure-messaging-artifact-preview>`)
 
@@ -47,6 +50,23 @@ Angular client package for **MJ Secure Messaging**, providing the MJ Explorer st
 - **Stale-load cancellation**: Rapidly switching between attachments or dismissing mid-fetch invalidates older in-flight `MJ: Artifact Versions` checks via a monotonic load token.
 - **Theme-native unavailable state**: If an attachment's `ArtifactID` has no accessible version (deleted or RLS-restricted), the host renders a clean theme-native empty/error panel with zero console errors and an optional download fallback.
 - **Keyboard accessibility**: Implements `role="dialog"`, `aria-modal="true"`, Escape-to-close dismissal (`document:keydown`), backdrop/close-button dismissal, and keyboard focus restoration to the triggering attachment element on close.
+
+## Pluggable Dashboard Widgets (`BaseDashboardPart`)
+
+`@mj-biz-apps/secure-messaging-ng` exports two standalone compiled Angular dashboard widgets registered with `@RegisterClass(BaseDashboardPart, ...)` from `src/public-api.ts` and retained via `LoadSecureMessagingWidgets()` / `LoadSecureMessagingClient()`.
+
+### Widget Catalog
+
+| ClassFactory Key | Component | Surfaces | Icon | Default Span | Settings (`WidgetHostProps`) |
+| --- | --- | --- | --- | --- | --- |
+| `SecureMessagingUnreadThreadsWidget` | `SecureMessagingUnreadThreadsWidgetComponent` | `home`, `dashboard`, `desktop-widget` | `fa-solid fa-envelope-open-text` | `6 x 2` (`md`) | `maxThreads` (`1..25`, default `5`), `showOnlyUnread` (default `true`) |
+| `SecureMessagingActionQueueWidget` | `SecureMessagingActionQueueWidgetComponent` | `home`, `dashboard`, `mobile`, `tray` | `fa-solid fa-shield-halved` | `6 x 2` (`md`) | `maxItems` (`1..25`, default `6`), `filterKind` (`all` \| `file-request` \| `signature-request`) |
+
+### Architecture & Compliance Guarantees
+
+- **Discovery Metadata**: Both widgets expose `static readonly WidgetDiscoveryMetadata` (`kind: 'compiled-angular'`, `sourceApp: 'Secure Messaging'`, `classRegistrationKey` equal to the registered `BaseDashboardPart` key, `supportedSurfaces`, `Properties`, and `SettingsSchema`).
+- **UI Primitives & Tokens**: Both templates compose `@memberjunction/ui-primitives-core/angular` primitives (`<mj-card>`, `<mj-stat-tile>`, `<mj-metric>`, `<mj-badge>`, `<mj-row>`, `<mj-icon>`) exclusively beneath a frameless `<mj-surface Level="bare" [Frameless]="true" Padding="none">` root, using semantic `--mj-*` CSS tokens with zero decorative borders or raw color literals.
+- **Batched Multi-Provider Data Loading**: Both widgets query via `RunView.FromMetadataProvider(this.ProviderToUse).RunViews([...])` with `ResultType: 'simple'`, explicit `Fields` projections, `CanRead` entity permission checks, and `UserInfoEngine.Instance` / `WidgetHostProps.onSaveUserSettings` preference persistence (zero `localStorage`).
 
 ## MJ UI Primitives Adoption (`@memberjunction/ui-primitives-core`)
 
