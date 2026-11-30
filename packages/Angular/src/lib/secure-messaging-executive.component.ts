@@ -1,4 +1,4 @@
-import { Component, OnInit, OnChanges, SimpleChanges, Input, Output, EventEmitter, Optional, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, OnChanges, SimpleChanges, Inject, Input, Output, EventEmitter, Optional, ChangeDetectorRef } from '@angular/core';
 import { IMetadataProvider, Metadata, RunView } from '@memberjunction/core';
 import { MJUserEntity } from '@memberjunction/core-entities';
 import { MJAuthBase } from '@memberjunction/ng-auth-services';
@@ -125,17 +125,18 @@ interface WorkspaceNavItem {
   standalone: false,
   selector: 'mj-secure-messaging-executive',
   template: `
+<mj-surface class="sm-exec-surface" Level="bare" [Frameless]="true" Padding="none">
 <div class="sm-layout" [class.sidebar-collapsed]="isSidebarCollapsed">
 
   <!-- LEFT SIDEBAR -->
   <aside class="sm-sidebar">
     <div class="sidebar-header">
       <div class="sidebar-brand">
-        <i class="fa-solid fa-shield-halved"></i>
+        <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
         <span class="brand-text">Secure Messages</span>
       </div>
-      <button class="sidebar-toggle" (click)="toggleSidebar()" title="Toggle sidebar">
-        <i class="fa-solid" [class.fa-chevron-left]="!isSidebarCollapsed" [class.fa-chevron-right]="isSidebarCollapsed"></i>
+      <button class="sidebar-toggle" type="button" (click)="toggleSidebar()" title="Toggle sidebar" aria-label="Toggle sidebar">
+        <i class="fa-solid" [class.fa-chevron-left]="!isSidebarCollapsed" [class.fa-chevron-right]="isSidebarCollapsed" aria-hidden="true"></i>
       </button>
     </div>
 
@@ -143,7 +144,7 @@ interface WorkspaceNavItem {
       @if (avatarUrl) {
         <img class="profile-avatar profile-avatar-img" [src]="avatarUrl" [alt]="userName" />
       } @else if (avatarIconClass) {
-        <div class="profile-avatar"><i [class]="avatarIconClass"></i></div>
+        <div class="profile-avatar"><i [class]="avatarIconClass" aria-hidden="true"></i></div>
       } @else {
         <div class="profile-avatar">{{ userInitials }}</div>
       }
@@ -153,8 +154,8 @@ interface WorkspaceNavItem {
       </div>
     </div>
 
-    <button class="compose-btn" (click)="onCompose()">
-      <i class="fa-solid fa-pen-to-square"></i>
+    <button class="compose-btn" type="button" (click)="onCompose()">
+      <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
       <span>Compose</span>
     </button>
 
@@ -162,13 +163,15 @@ interface WorkspaceNavItem {
       <div class="sidebar-section-label">Messages</div>
       <nav class="sidebar-nav">
         @for (item of primaryNavItems; track item.id) {
-          <div class="sidebar-item" [class.active]="activeNav === item.id" (click)="selectNav(item.id)">
-            <i [class]="item.icon"></i>
-            <span>{{ item.label }}</span>
+          <mj-row class="sidebar-item" Density="sm" [Interactive]="true" [Selected]="activeNav === item.id" (AfterSelect)="selectNav(item.id)">
+            <span mjRowLeading class="sidebar-item-icon" aria-hidden="true"><i [class]="item.icon"></i></span>
+            <span mjRowContent class="sidebar-item-label">{{ item.label }}</span>
             @if (item.count) {
-              <div class="badge">{{ item.count }}</div>
+              <span mjRowTrailing class="sidebar-item-badge-wrap">
+                <mj-badge class="sidebar-count-badge" Tone="info" Variant="solid" Size="xs" Pill>{{ item.count }}</mj-badge>
+              </span>
             }
-          </div>
+          </mj-row>
         }
       </nav>
     </div>
@@ -177,13 +180,15 @@ interface WorkspaceNavItem {
       <div class="sidebar-section-label">Categories</div>
       <nav class="sidebar-nav">
         @for (item of categoryNavItems; track item.id) {
-          <div class="sidebar-item" [class.active]="activeNav === item.id" (click)="selectNav(item.id)">
-            <i [class]="item.icon"></i>
-            <span>{{ item.label }}</span>
+          <mj-row class="sidebar-item" Density="sm" [Interactive]="true" [Selected]="activeNav === item.id" (AfterSelect)="selectNav(item.id)">
+            <span mjRowLeading class="sidebar-item-icon" aria-hidden="true"><i [class]="item.icon"></i></span>
+            <span mjRowContent class="sidebar-item-label">{{ item.label }}</span>
             @if (item.count) {
-              <div class="badge">{{ item.count }}</div>
+              <span mjRowTrailing class="sidebar-item-badge-wrap">
+                <mj-badge class="sidebar-count-badge" Tone="info" Variant="solid" Size="xs" Pill>{{ item.count }}</mj-badge>
+              </span>
             }
-          </div>
+          </mj-row>
         }
       </nav>
     </div>
@@ -192,16 +197,18 @@ interface WorkspaceNavItem {
       <div class="sidebar-section">
         <div class="sidebar-section-label">Workspaces</div>
         <nav class="sidebar-nav">
-          <div class="sidebar-item" [class.active]="activeWorkspace === null" (click)="selectWorkspace(null)">
-            <i class="fa-solid fa-users"></i>
-            <span>All contacts</span>
-          </div>
+          <mj-row class="sidebar-item" Density="sm" [Interactive]="true" [Selected]="activeWorkspace === null" (AfterSelect)="selectWorkspace(null)">
+            <span mjRowLeading class="sidebar-item-icon" aria-hidden="true"><i class="fa-solid fa-users"></i></span>
+            <span mjRowContent class="sidebar-item-label">All contacts</span>
+          </mj-row>
           @for (ws of workspaceNavItems; track ws.key) {
-            <div class="sidebar-item" [class.active]="activeWorkspace === ws.key" (click)="selectWorkspace(ws.key)">
-              <i class="fa-solid fa-user"></i>
-              <span>{{ ws.label }}</span>
-              <div class="badge">{{ ws.count }}</div>
-            </div>
+            <mj-row class="sidebar-item" Density="sm" [Interactive]="true" [Selected]="activeWorkspace === ws.key" (AfterSelect)="selectWorkspace(ws.key)">
+              <span mjRowLeading class="sidebar-item-icon" aria-hidden="true"><i class="fa-solid fa-user"></i></span>
+              <span mjRowContent class="sidebar-item-label">{{ ws.label }}</span>
+              <span mjRowTrailing class="sidebar-item-badge-wrap">
+                <mj-badge class="sidebar-count-badge" Tone="neutral" Variant="subtle" Size="xs" Pill>{{ ws.count }}</mj-badge>
+              </span>
+            </mj-row>
           }
         </nav>
       </div>
@@ -210,7 +217,7 @@ interface WorkspaceNavItem {
     <div class="sidebar-spacer"></div>
 
     <div class="sidebar-footer">
-      <i class="fa-solid fa-lock"></i>
+      <i class="fa-solid fa-lock" aria-hidden="true"></i>
       <span>End-to-end encrypted</span>
     </div>
   </aside>
@@ -218,8 +225,49 @@ interface WorkspaceNavItem {
   <!-- MIDDLE: MESSAGE LIST -->
   <div class="sm-message-list">
     <div class="list-header">
+      <mj-surface class="exec-kpi-surface" Level="bare" [Frameless]="true" Padding="none" aria-label="Inbox summary metrics">
+        <div class="exec-kpi-grid">
+          <mj-stat-tile
+            class="exec-kpi-tile"
+            Label="Unread"
+            [Value]="unreadCount"
+            IconName="activity"
+            IconTone="info"
+            Size="xs"
+            Level="elevated"
+            Elevation="sm"
+            [Interactive]="true"
+            [Selected]="activeNav === 'inbox'"
+            (AfterActivate)="selectNav('inbox')" />
+          <mj-stat-tile
+            class="exec-kpi-tile"
+            Label="Review"
+            [Value]="escalatedCount"
+            IconName="alert-triangle"
+            [IconTone]="escalatedCount > 0 ? 'warning' : 'neutral'"
+            [Tone]="escalatedCount > 0 ? 'warning' : 'neutral'"
+            Size="xs"
+            Level="elevated"
+            Elevation="sm"
+            [Interactive]="true"
+            [Selected]="activeNav === 'escalated'"
+            (AfterActivate)="selectNav('escalated')" />
+          <mj-stat-tile
+            class="exec-kpi-tile"
+            Label="Files"
+            [Value]="documentCount"
+            IconName="check"
+            IconTone="success"
+            Size="xs"
+            Level="elevated"
+            Elevation="sm"
+            [Interactive]="true"
+            [Selected]="activeNav === 'documents'"
+            (AfterActivate)="selectNav('documents')" />
+        </div>
+      </mj-surface>
       <div class="search-box">
-        <i class="fa-solid fa-magnifying-glass"></i>
+        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
         <input
           type="text"
           placeholder="Search messages..."
@@ -227,62 +275,65 @@ interface WorkspaceNavItem {
           (input)="onSearch()"
         >
         @if (searchQuery) {
-          <button class="search-clear" (click)="clearSearch()">
-            <i class="fa-solid fa-xmark"></i>
+          <button class="search-clear" type="button" (click)="clearSearch()" aria-label="Clear search">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
           </button>
         }
       </div>
       <div class="list-sort">
         <span>Sort:</span>
-        <button class="sort-option" [class.active]="sortMode === 'date'" (click)="toggleSort('date')">Date</button>
+        <button class="sort-option" type="button" [class.active]="sortMode === 'date'" (click)="toggleSort('date')">Date</button>
         <span class="sort-sep">&middot;</span>
-        <button class="sort-option" [class.active]="sortMode === 'sender'" (click)="toggleSort('sender')">Sender</button>
+        <button class="sort-option" type="button" [class.active]="sortMode === 'sender'" (click)="toggleSort('sender')">Sender</button>
         <span class="sort-sep">&middot;</span>
-        <button class="sort-option" [class.active]="sortMode === 'status'" (click)="toggleSort('status')">Status</button>
+        <button class="sort-option" type="button" [class.active]="sortMode === 'status'" (click)="toggleSort('status')">Status</button>
       </div>
     </div>
 
     <div class="list-body">
       @for (msg of filteredMessages; track msg.id) {
-        <div
+        <mj-row
           class="msg-item"
           [class.unread]="!msg.isRead"
-          [class.active]="selectedMessage?.id === msg.id"
-          (click)="selectMessage(msg)"
+          Density="md"
+          [Interactive]="true"
+          [Selected]="selectedMessage?.id === msg.id"
+          (AfterSelect)="selectMessage(msg)"
         >
-          <div class="msg-row-top">
-            <div class="msg-sender">{{ msg.senderName }}</div>
-            <div class="msg-time">{{ formatTime(msg.receivedAt) }}</div>
-          </div>
-          <div class="msg-preview">{{ msg.preview }}</div>
-          <div class="msg-meta">
-            @if (msg.statusBadge) {
-              <span class="status-badge" [ngClass]="'status-' + msg.statusBadge.type">
-                {{ msg.statusBadge.label }}
-              </span>
-            }
-            @if (msg.replyCount) {
-              <span class="msg-indicator"><i class="fa-solid fa-comment"></i> {{ msg.replyCount }}</span>
-            }
-            @if (msg.attachmentCount > 0) {
-              <span class="msg-indicator"><i class="fa-solid fa-paperclip"></i></span>
-            }
-            <div class="msg-indicators">
-              <i
-                class="msg-star fa-star"
-                [class.fa-solid]="msg.isStarred"
-                [class.fa-regular]="!msg.isStarred"
-                [class.starred]="msg.isStarred"
-                (click)="toggleStar(msg, $event)"
-              ></i>
+          <span mjRowContent class="msg-row-body">
+            <div class="msg-row-top">
+              <div class="msg-sender">{{ msg.senderName }}</div>
+              <div class="msg-time">{{ formatTime(msg.receivedAt) }}</div>
             </div>
-          </div>
-        </div>
+            <div class="msg-preview">{{ msg.preview }}</div>
+            <div class="msg-meta">
+              @if (msg.statusBadge) {
+                <mj-badge [Tone]="statusBadgeTone(msg.statusBadge.type)" Variant="subtle" Size="xs" Pill>
+                  {{ msg.statusBadge.label }}
+                </mj-badge>
+              }
+              @if (msg.replyCount) {
+                <span class="msg-indicator"><i class="fa-solid fa-comment" aria-hidden="true"></i> {{ msg.replyCount }}</span>
+              }
+              @if (msg.attachmentCount > 0) {
+                <span class="msg-indicator"><i class="fa-solid fa-paperclip" aria-hidden="true"></i></span>
+              }
+            </div>
+          </span>
+          <span mjRowTrailing class="msg-indicators">
+            <i
+              class="msg-star fa-solid fa-star"
+              [class.starred]="msg.isStarred"
+              (click)="toggleStar(msg, $event)"
+              aria-hidden="true"
+            ></i>
+          </span>
+        </mj-row>
       }
 
       @if (filteredMessages.length === 0 && !isLoading) {
         <div class="empty-state">
-          <i class="fa-solid fa-inbox"></i>
+          <mj-icon Name="info" Size="lg" Tone="neutral" [Decorative]="true" />
           <p>No messages found</p>
         </div>
       }
@@ -300,28 +351,28 @@ interface WorkspaceNavItem {
             <div class="detail-from">
               &lt;{{ selectedMessage.senderEmail }}&gt;
               @if (selectedMessage.statusBadge) {
-                <span class="status-badge" [ngClass]="'status-' + selectedMessage.statusBadge.type">
+                <mj-badge [Tone]="statusBadgeTone(selectedMessage.statusBadge.type)" Variant="subtle" Size="xs" Pill>
                   {{ selectedMessage.statusBadge.label }}
-                </span>
+                </mj-badge>
               }
             </div>
             <div class="detail-date">{{ formatDetailDate(selectedMessage.receivedAt) }}</div>
           </div>
           <div class="detail-actions">
-            <button class="detail-action-btn" title="Request files" (click)="openRequestFiles()">
-              <i class="fa-solid fa-folder-plus"></i>
+            <button class="detail-action-btn" type="button" title="Request files" aria-label="Request files" (click)="openRequestFiles()">
+              <i class="fa-solid fa-folder-plus" aria-hidden="true"></i>
             </button>
-            <button class="detail-action-btn" title="Send for signature" (click)="openSendForSignature()">
-              <i class="fa-solid fa-file-signature"></i>
+            <button class="detail-action-btn" type="button" title="Send for signature" aria-label="Send for signature" (click)="openSendForSignature()">
+              <i class="fa-solid fa-file-signature" aria-hidden="true"></i>
             </button>
-            <button class="detail-action-btn" [title]="isSelectedArchived ? 'Unarchive' : 'Archive'" (click)="onArchive()">
-              <i class="fa-solid" [class.fa-box-archive]="!isSelectedArchived" [class.fa-box-open]="isSelectedArchived"></i>
+            <button class="detail-action-btn" type="button" [title]="isSelectedArchived ? 'Unarchive' : 'Archive'" [attr.aria-label]="isSelectedArchived ? 'Unarchive' : 'Archive'" (click)="onArchive()">
+              <i class="fa-solid" [class.fa-box-archive]="!isSelectedArchived" [class.fa-box-open]="isSelectedArchived" aria-hidden="true"></i>
             </button>
-            <button class="detail-action-btn" [title]="isSelectedDeleted ? 'Restore' : 'Delete'" (click)="onDelete()">
-              <i class="fa-solid" [class.fa-trash]="!isSelectedDeleted" [class.fa-trash-arrow-up]="isSelectedDeleted"></i>
+            <button class="detail-action-btn" type="button" [title]="isSelectedDeleted ? 'Restore' : 'Delete'" [attr.aria-label]="isSelectedDeleted ? 'Restore' : 'Delete'" (click)="onDelete()">
+              <i class="fa-solid" [class.fa-trash]="!isSelectedDeleted" [class.fa-trash-arrow-up]="isSelectedDeleted" aria-hidden="true"></i>
             </button>
-            <button class="detail-action-btn" title="Star" (click)="toggleStar(selectedMessage, $event)">
-              <i [class.fa-solid]="selectedMessage.isStarred" [class.fa-regular]="!selectedMessage.isStarred" class="fa-star"></i>
+            <button class="detail-action-btn" type="button" title="Star" aria-label="Star" (click)="toggleStar(selectedMessage, $event)">
+              <i class="fa-solid fa-star" [class.starred]="selectedMessage.isStarred" aria-hidden="true"></i>
             </button>
           </div>
         </div>
@@ -329,7 +380,7 @@ interface WorkspaceNavItem {
 
       @if (selectedMessage.isSecure) {
         <div class="security-bar">
-          <i class="fa-solid fa-shield-check"></i>
+          <mj-icon Name="check" Size="sm" Tone="success" [Decorative]="true" />
           <span>This message is end-to-end encrypted</span>
         </div>
       }
@@ -358,15 +409,18 @@ interface WorkspaceNavItem {
         }
 
         @if (selectedMessage.attachments.length > 0) {
-          <div class="attachments-section">
-            <div class="attachments-header">
-              <i class="fa-solid fa-paperclip"></i>
-              {{ selectedMessage.attachments.length }} attachment{{ selectedMessage.attachments.length > 1 ? 's' : '' }}
+          <mj-card class="attachments-section" Level="elevated" Elevation="sm" Padding="none" Gap="none">
+            <div mjCardHeader class="attachments-header">
+              <i class="fa-solid fa-paperclip" aria-hidden="true"></i>
+              <span>{{ selectedMessage.attachments.length }} attachment{{ selectedMessage.attachments.length > 1 ? 's' : '' }}</span>
             </div>
+            <div mjCardBody class="attachments-list">
             @for (att of selectedMessage.attachments; track att.id) {
-              <div
+              <mj-row
                 class="attachment-item"
                 [class.attachment-item--artifact]="!!att.artifactId"
+                Density="md"
+                [Interactive]="false"
                 role="button"
                 tabindex="0"
                 [title]="att.artifactId ? 'Preview MJ Doc: ' + att.filename : 'Download ' + att.filename"
@@ -374,12 +428,14 @@ interface WorkspaceNavItem {
                 (keydown.enter)="openAttachment(att, $event)"
                 (keydown.space)="$event.preventDefault(); openAttachment(att, $event)"
               >
-                <i [class]="getFileIcon(att.contentType)"></i>
-                <div class="attachment-info">
+                <span mjRowLeading class="attachment-leading" aria-hidden="true">
+                  <i [class]="getFileIcon(att.contentType)"></i>
+                </span>
+                <span mjRowContent class="attachment-info">
                   <div class="attachment-name-row">
                     <span class="attachment-name">{{ att.filename }}</span>
                     @if (att.artifactId) {
-                      <span class="attachment-artifact-badge">MJ Doc</span>
+                      <mj-badge Tone="info" Variant="subtle" Size="xs" Pill>MJ Doc</mj-badge>
                     }
                   </div>
                   <div class="attachment-size">
@@ -388,36 +444,39 @@ interface WorkspaceNavItem {
                       <span> &middot; Click to preview</span>
                     }
                   </div>
-                </div>
-                @if (att.artifactId) {
+                </span>
+                <span mjRowTrailing class="attachment-actions">
+                  @if (att.artifactId) {
+                    <button
+                      type="button"
+                      class="attachment-action"
+                      title="Preview in place"
+                      aria-label="Preview in place"
+                      (click)="$event.stopPropagation(); openAttachment(att, $event)"
+                    >
+                      <i class="fa-solid fa-eye" aria-hidden="true"></i>
+                    </button>
+                  }
                   <button
                     type="button"
-                    class="attachment-action"
-                    title="Preview in place"
-                    aria-label="Preview in place"
-                    (click)="$event.stopPropagation(); openAttachment(att, $event)"
+                    class="attachment-download"
+                    title="Download"
+                    aria-label="Download attachment"
+                    (click)="$event.stopPropagation(); downloadAttachment(att)"
                   >
-                    <i class="fa-solid fa-eye"></i>
+                    <i class="fa-solid fa-download" aria-hidden="true"></i>
                   </button>
-                }
-                <button
-                  type="button"
-                  class="attachment-download"
-                  title="Download"
-                  aria-label="Download attachment"
-                  (click)="$event.stopPropagation(); downloadAttachment(att)"
-                >
-                  <i class="fa-solid fa-download"></i>
-                </button>
-              </div>
+                </span>
+              </mj-row>
             }
-          </div>
+            </div>
+          </mj-card>
         }
       </div>
 
       <div class="reply-bar">
-        <button class="reply-attach" title="Attach file">
-          <i class="fa-solid fa-paperclip"></i>
+        <button class="reply-attach" type="button" title="Attach file" aria-label="Attach file">
+          <i class="fa-solid fa-paperclip" aria-hidden="true"></i>
         </button>
         <div class="reply-input-wrap">
           <input
@@ -428,14 +487,14 @@ interface WorkspaceNavItem {
             (keyup.enter)="onSendReply()"
           >
         </div>
-        <button class="reply-send" (click)="onSendReply()" [disabled]="!replyText.trim() || sendingReply">
-          <i class="fa-solid fa-paper-plane"></i>
+        <button class="reply-send" type="button" (click)="onSendReply()" [disabled]="!replyText.trim() || sendingReply">
+          <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
           Send
         </button>
       </div>
     } @else {
       <div class="no-selection">
-        <i class="fa-solid fa-envelope-open-text"></i>
+        <i class="fa-solid fa-envelope-open-text" aria-hidden="true"></i>
         <h3>Select a message to view</h3>
         <p>Choose from the message list on the left</p>
       </div>
@@ -445,14 +504,14 @@ interface WorkspaceNavItem {
   <!-- COMPOSE: start a new secure thread -->
   @if (composeOpen) {
     <div class="compose-overlay" (click)="closeCompose()">
-      <div class="compose-modal" (click)="$event.stopPropagation()">
-        <div class="compose-modal__head">
+      <mj-card class="compose-modal" Level="overlay" Elevation="lg" Padding="none" Gap="none" (click)="$event.stopPropagation()">
+        <div mjCardHeader class="compose-modal__head">
           <h3>New secure conversation</h3>
-          <button class="compose-modal__close" (click)="closeCompose()"><i class="fa-solid fa-xmark"></i></button>
+          <button class="compose-modal__close" type="button" (click)="closeCompose()" aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
         </div>
 
         @if (!composeLink) {
-          <div class="compose-modal__body">
+          <div mjCardBody class="compose-modal__body">
             <label class="compose-field">
               <span>Contact email</span>
               <input type="email" [(ngModel)]="composeEmail" placeholder="contact@example.com" [disabled]="composeBusy">
@@ -467,26 +526,26 @@ interface WorkspaceNavItem {
             </label>
             @if (composeError) { <div class="compose-error">{{ composeError }}</div> }
           </div>
-          <div class="compose-modal__foot">
-            <button class="compose-submit" (click)="submitCompose()" [disabled]="!composeEmail.trim() || !composeMessage.trim() || composeBusy">
+          <div mjCardFooter class="compose-modal__foot">
+            <button class="compose-submit" type="button" (click)="submitCompose()" [disabled]="!composeEmail.trim() || !composeMessage.trim() || composeBusy">
               {{ composeBusy ? 'Starting…' : 'Start secure conversation' }}
             </button>
-            <button class="compose-cancel" (click)="closeCompose()">Cancel</button>
+            <button class="compose-cancel" type="button" (click)="closeCompose()">Cancel</button>
           </div>
         } @else {
-          <div class="compose-modal__body">
-            <div class="compose-success"><i class="fa-solid fa-circle-check"></i> Secure conversation started.</div>
+          <div mjCardBody class="compose-modal__body">
+            <div class="compose-success"><mj-icon Name="check" Size="sm" Tone="success" [Decorative]="true" /><span>Secure conversation started.</span></div>
             <p class="compose-hint">Send this secure link to the contact so they can access the conversation:</p>
             <div class="compose-link-row">
               <input class="compose-link" type="text" [value]="composeLink" readonly>
-              <button class="compose-copy" (click)="copyComposeLink()"><i class="fa-solid fa-copy"></i> Copy</button>
+              <button class="compose-copy" type="button" (click)="copyComposeLink()"><i class="fa-solid fa-copy" aria-hidden="true"></i> Copy</button>
             </div>
           </div>
-          <div class="compose-modal__foot">
-            <button class="compose-submit" (click)="closeCompose()">Done</button>
+          <div mjCardFooter class="compose-modal__foot">
+            <button class="compose-submit" type="button" (click)="closeCompose()">Done</button>
           </div>
         }
-      </div>
+      </mj-card>
     </div>
   }
 
@@ -504,27 +563,40 @@ interface WorkspaceNavItem {
   </mj-secure-messaging-artifact-preview>
 
 </div>
+</mj-surface>
   `,
   styles: [`
 /* ============================================================ */
 /* SECURE MESSAGING — EXECUTIVE VIEW                            */
-/* Uses --mat-sys-* design tokens from MJ Explorer              */
+/* Uses semantic --mj-* design tokens                           */
 /* ============================================================ */
 
 :host {
-  display: block;
+  display: flex;
+  flex-direction: column;
   height: 100%;
+  min-height: 0;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+.sm-exec-surface {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
 }
 
 /* ─── THREE-COLUMN LAYOUT ─── */
 
 .sm-layout {
   display: flex;
+  flex: 1;
+  min-height: 0;
   height: 100%;
   overflow: hidden;
-  background: var(--mat-sys-surface-container, var(--mj-bg-surface-sunken));
+  background: var(--mj-bg-surface-sunken);
 }
 
 /* ─── LEFT SIDEBAR ─── */
@@ -710,33 +782,28 @@ interface WorkspaceNavItem {
 }
 
 .sidebar-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 9px 16px;
+  --mj-row-min-height: 36px;
+  --mj-row-padding-block: 6px;
+  --mj-row-padding-inline: 16px;
+  --mj-row-gap: 12px;
+  --mj-row-radius: 0px;
   color: var(--mj-text-secondary);
   font-size: 13px;
   font-weight: 500;
-  cursor: pointer;
-  transition: all 0.15s;
   position: relative;
 }
 
-.sidebar-item:hover {
-  background: var(--mj-bg-surface-hover);
-  color: var(--mj-text-primary);
-}
-
-.sidebar-item.active {
+.sidebar-item.is-selected {
   background: color-mix(in srgb, var(--mj-brand-primary) 15%, transparent);
   color: var(--mj-brand-primary);
+  border-color: transparent;
 }
 
-.sidebar-item.active i {
+.sidebar-item.is-selected .sidebar-item-icon i {
   color: var(--mj-brand-primary);
 }
 
-.sidebar-item i {
+.sidebar-item-icon i {
   width: 18px;
   text-align: center;
   font-size: 14px;
@@ -744,34 +811,25 @@ interface WorkspaceNavItem {
   flex-shrink: 0;
 }
 
-.sidebar-item .badge {
-  margin-left: auto;
-  background: var(--mj-brand-primary);
-  color: var(--mj-brand-on-primary);
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 10px;
-  min-width: 20px;
-  text-align: center;
+.sidebar-item-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .sidebar-collapsed .sidebar-item {
   justify-content: center;
-  padding: 12px;
+  --mj-row-padding-inline: 12px;
 }
 
-.sidebar-collapsed .sidebar-item span {
+.sidebar-collapsed .sidebar-item-label {
   display: none;
 }
 
-.sidebar-collapsed .sidebar-item .badge {
+.sidebar-collapsed .sidebar-item-badge-wrap {
   position: absolute;
   top: 4px;
-  right: 8px;
-  margin-left: 0;
-  font-size: 9px;
-  padding: 1px 5px;
+  right: 6px;
 }
 
 /* Sidebar footer */
@@ -815,9 +873,27 @@ interface WorkspaceNavItem {
 }
 
 .list-header {
-  padding: 16px;
-  border-bottom: 1px solid var(--mat-sys-outline-variant, var(--mj-border-default));
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--mj-border-default);
   flex-shrink: 0;
+}
+
+.exec-kpi-surface {
+  display: block;
+  margin-bottom: 10px;
+}
+
+.exec-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.exec-kpi-tile {
+  --mj-stat-tile-padding: 8px 10px;
+  --mj-stat-tile-gap: 2px;
+  --mj-stat-tile-min-height: auto;
+  --mj-metric-value-size: var(--mj-text-lg);
 }
 
 .search-box {
@@ -934,45 +1010,50 @@ interface WorkspaceNavItem {
 /* Message item */
 
 .msg-item {
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--mat-sys-surface-container, var(--mj-border-default));
-  cursor: pointer;
-  transition: all 0.15s;
+  --mj-row-padding-block: 12px;
+  --mj-row-padding-inline: 16px;
+  --mj-row-gap: 8px;
+  --mj-row-radius: 0px;
+  align-items: flex-start;
+  border-bottom: 1px solid var(--mj-border-subtle);
   position: relative;
 }
 
-.msg-item:hover {
-  background: var(--mat-sys-surface-container-low, var(--mj-bg-surface-hover));
-}
-
-.msg-item.active {
-  background: var(--mat-sys-primary-container, color-mix(in srgb, var(--mj-brand-primary) 10%, var(--mj-bg-surface)));
-  border-left: 3px solid var(--mat-sys-primary, var(--mj-brand-primary));
-  padding-left: 13px;
+.msg-item.is-selected {
+  background: color-mix(in srgb, var(--mj-brand-primary) 10%, var(--mj-bg-surface));
+  border-color: transparent;
+  border-bottom-color: var(--mj-border-subtle);
+  border-left: 3px solid var(--mj-brand-primary);
+  --mj-row-padding-inline: 13px;
 }
 
 .msg-item.unread .msg-sender {
   font-weight: 700;
-  color: var(--mat-sys-on-surface, var(--mj-text-primary));
+  color: var(--mj-text-primary);
 }
 
 .msg-item.unread::before {
   content: '';
   position: absolute;
-  left: 16px;
-  top: 18px;
+  left: 12px;
+  top: 17px;
   width: 8px;
   height: 8px;
-  background: var(--mat-sys-primary, var(--mj-brand-primary));
+  background: var(--mj-brand-primary);
   border-radius: 50%;
 }
 
 .msg-item.unread {
-  padding-left: 32px;
+  padding-left: 28px;
 }
 
-.msg-item.active.unread {
-  padding-left: 29px;
+.msg-item.is-selected.unread {
+  padding-left: 25px;
+}
+
+.msg-row-body {
+  min-width: 0;
+  flex: 1;
 }
 
 .msg-row-top {
@@ -985,19 +1066,19 @@ interface WorkspaceNavItem {
 .msg-sender {
   font-size: 13px;
   font-weight: 600;
-  color: var(--mat-sys-on-surface, var(--mj-text-primary));
+  color: var(--mj-text-primary);
 }
 
 .msg-time {
   font-size: 11px;
-  color: var(--mat-sys-on-surface-variant, var(--mj-text-disabled));
+  color: var(--mj-text-disabled);
   flex-shrink: 0;
 }
 
 .msg-subject {
   font-size: 13px;
   font-weight: 500;
-  color: var(--mat-sys-on-surface, var(--mj-text-primary));
+  color: var(--mj-text-primary);
   margin-bottom: 3px;
   white-space: nowrap;
   overflow: hidden;
@@ -1006,7 +1087,7 @@ interface WorkspaceNavItem {
 
 .msg-preview {
   font-size: 12px;
-  color: var(--mat-sys-on-surface-variant, var(--mj-text-disabled));
+  color: var(--mj-text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1019,47 +1100,12 @@ interface WorkspaceNavItem {
   gap: 8px;
 }
 
-/* Status badges */
-
-.status-badge {
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: var(--mat-sys-corner-extra-small, 4px);
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
-}
-
-.status-new {
-  background: var(--mj-status-info-bg);
-  color: var(--mj-status-info-text);
-}
-
-.status-escalated {
-  background: var(--mj-status-warning-bg);
-  color: var(--mj-status-warning-text);
-}
-
-.status-delivered {
-  background: var(--mj-status-success-bg);
-  color: var(--mj-status-success-text);
-}
-
-.status-system {
-  background: var(--mat-sys-surface-container, var(--mj-bg-surface-sunken));
-  color: var(--mat-sys-on-surface-variant, var(--mj-text-muted));
-}
-
-.status-replied {
-  background: color-mix(in srgb, var(--mj-brand-tertiary) 14%, var(--mj-bg-surface));
-  color: var(--mj-text-violet);
-}
-
 .msg-indicators {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-left: auto;
+  padding-top: 2px;
 }
 
 .msg-indicator {
@@ -1067,7 +1113,7 @@ interface WorkspaceNavItem {
   align-items: center;
   gap: 3px;
   font-size: 11px;
-  color: var(--mat-sys-on-surface-variant, var(--mj-text-disabled));
+  color: var(--mj-text-disabled);
 }
 
 .msg-indicator i {
@@ -1075,7 +1121,7 @@ interface WorkspaceNavItem {
 }
 
 .msg-star {
-  color: var(--mat-sys-outline, var(--mj-border-strong));
+  color: var(--mj-border-strong);
   font-size: 13px;
   cursor: pointer;
   transition: color 0.15s;
@@ -1213,6 +1259,10 @@ interface WorkspaceNavItem {
   color: var(--mat-sys-on-surface, var(--mj-text-secondary));
 }
 
+.detail-action-btn .fa-star.starred {
+  color: var(--mj-status-warning);
+}
+
 /* Security bar */
 
 .security-bar {
@@ -1227,103 +1277,9 @@ interface WorkspaceNavItem {
   color: var(--mj-status-success-text);
 }
 
-/* ─── Action panel (Request files / Send for signature) ─── */
-
-.action-panel {
-  margin: 12px 28px 0;
-  padding: 16px;
-  background: var(--mat-sys-surface-container-low, var(--mj-bg-surface-card));
-  border: 1px solid var(--mat-sys-outline-variant, var(--mj-border-default));
-  border-radius: var(--mat-sys-corner-medium, 12px);
-}
-
-.action-panel-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--mat-sys-on-surface, var(--mj-text-primary));
-  margin-bottom: 12px;
-}
-
-.action-panel-header i {
-  color: var(--mat-sys-primary, var(--mj-brand-primary));
-}
-
-.action-panel-close {
-  margin-left: auto;
-  border: none;
-  background: transparent;
-  color: var(--mat-sys-on-surface-variant, var(--mj-text-disabled));
-  cursor: pointer;
-  font-size: 14px;
-}
-
-.action-panel-input {
-  width: 100%;
-  box-sizing: border-box;
-  margin-bottom: 8px;
-  padding: 8px 10px;
-  border: 1px solid var(--mat-sys-outline-variant, var(--mj-border-default));
-  border-radius: var(--mat-sys-corner-small, 8px);
-  background: var(--mat-sys-surface-container-lowest, var(--mj-bg-surface));
-  color: var(--mat-sys-on-surface, var(--mj-text-primary));
-  font-family: inherit;
-  font-size: 13px;
-  resize: vertical;
-}
-
-.action-panel-input:focus {
-  outline: none;
-  border-color: var(--mat-sys-primary, var(--mj-brand-primary));
-}
-
-.action-panel-error {
-  font-size: 12px;
-  color: var(--mat-sys-error, var(--mj-status-error-text));
-  margin-bottom: 8px;
-}
-
-.action-panel-label {
+mj-secure-messaging-action-panel {
   display: block;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-  color: var(--mat-sys-on-surface-variant, var(--mj-text-muted));
-  margin-bottom: 4px;
-}
-
-.action-panel-hint {
-  font-size: 12px;
-  color: var(--mat-sys-on-surface-variant, var(--mj-text-muted));
-  margin-bottom: 8px;
-}
-
-.action-panel-footer {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.action-panel-submit {
-  padding: 8px 16px;
-  border: none;
-  border-radius: var(--mat-sys-corner-small, 8px);
-  background: var(--mat-sys-primary, var(--mj-brand-primary));
-  color: var(--mat-sys-on-primary, var(--mj-brand-on-primary));
-  font-weight: 600;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.action-panel-submit:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.security-bar i {
-  font-size: 13px;
+  margin: 12px 28px 0;
 }
 
 /* Detail body */
@@ -1429,38 +1385,42 @@ interface WorkspaceNavItem {
 .attachments-section {
   margin-top: 20px;
   max-width: 720px;
+  overflow: hidden;
 }
 
 .attachments-header {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 8px;
+  padding: 12px 16px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--mat-sys-on-surface-variant, var(--mj-text-muted));
-  margin-bottom: 12px;
+  color: var(--mj-text-muted);
+  border-bottom: 1px solid var(--mj-border-subtle);
+}
+
+.attachments-list {
+  display: flex;
+  flex-direction: column;
 }
 
 .attachment-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
-  background: var(--mj-bg-surface);
-  border: 1px solid var(--mj-border-default);
-  border-radius: var(--mj-radius-md, 8px);
-  margin-bottom: 8px;
+  --mj-row-padding-block: 10px;
+  --mj-row-padding-inline: 16px;
+  --mj-row-gap: 12px;
+  --mj-row-radius: 0px;
+  border-bottom: 1px solid var(--mj-border-subtle);
   cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
+  transition: background 0.15s;
+}
+
+.attachment-item:last-child {
+  border-bottom: none;
 }
 
 .attachment-item:hover {
-  border-color: var(--mj-border-strong);
   background: var(--mj-bg-surface-hover);
-}
-
-.attachment-item--artifact:hover {
-  border-color: var(--mj-brand-primary);
 }
 
 .attachment-item:focus-visible {
@@ -1468,7 +1428,7 @@ interface WorkspaceNavItem {
   box-shadow: var(--mj-focus-ring);
 }
 
-.attachment-item > i {
+.attachment-leading i {
   font-size: 20px;
   color: var(--mj-brand-primary);
   width: 24px;
@@ -1496,20 +1456,15 @@ interface WorkspaceNavItem {
   text-overflow: ellipsis;
 }
 
-.attachment-artifact-badge {
-  flex-shrink: 0;
-  padding: 1px 7px;
-  border-radius: var(--mj-radius-full, 9999px);
-  background: color-mix(in srgb, var(--mj-brand-primary) 12%, var(--mj-bg-surface));
-  color: var(--mj-brand-primary);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-
 .attachment-size {
   font-size: 11px;
   color: var(--mj-text-muted);
+}
+
+.attachment-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .attachment-action,
@@ -1633,10 +1588,7 @@ interface WorkspaceNavItem {
 }
 .compose-modal {
   width: 480px; max-width: calc(100vw - 32px);
-  background: var(--mj-bg-surface);
-  border: 1px solid var(--mj-border-default);
-  border-radius: 14px;
-  box-shadow: var(--mj-shadow-xl);
+  --mj-card-radius: 14px;
   overflow: hidden;
 }
 .compose-modal__head {
@@ -1679,7 +1631,13 @@ interface WorkspaceNavItem {
   padding: 10px 18px; font-size: 14px; color: var(--mj-text-secondary); cursor: pointer;
 }
 .compose-cancel:hover { background: var(--mj-bg-surface-hover); }
-.compose-success { color: var(--mj-status-success-text); font-weight: 600; }
+.compose-success {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--mj-status-success-text);
+  font-weight: 600;
+}
 .compose-hint { font-size: 13px; color: var(--mj-text-secondary); margin: 0; }
 .compose-link-row { display: flex; gap: 8px; }
 .compose-link {
@@ -1740,7 +1698,7 @@ interface WorkspaceNavItem {
 
   .sidebar-profile,
   .sidebar-section-label,
-  .sidebar-item span,
+  .sidebar-item-label,
   .sidebar-footer span,
   .compose-btn span,
   .brand-text {
@@ -1749,16 +1707,13 @@ interface WorkspaceNavItem {
 
   .sidebar-item {
     justify-content: center;
-    padding: 12px;
+    --mj-row-padding-inline: 12px;
   }
 
-  .sidebar-item .badge {
+  .sidebar-item-badge-wrap {
     position: absolute;
     top: 4px;
-    right: 8px;
-    margin-left: 0;
-    font-size: 9px;
-    padding: 1px 5px;
+    right: 6px;
   }
 
   .compose-btn {
@@ -1835,6 +1790,9 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
   filteredMessages: SecureMessageItem[] = [];
   searchQuery = '';
   sortMode: 'date' | 'sender' | 'status' = 'date';
+  unreadCount = 0;
+  escalatedCount = 0;
+  documentCount = 0;
 
   /* ─── Workspaces (per-person grouping) ─── */
   workspaceNavItems: WorkspaceNavItem[] = [];
@@ -1873,8 +1831,8 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
   isLoading = true;
 
   constructor(
-    private cdr: ChangeDetectorRef,
-    @Optional() private authService: MJAuthBase | null = null,
+    @Inject(ChangeDetectorRef) private cdr: ChangeDetectorRef,
+    @Optional() @Inject(MJAuthBase) private authService: MJAuthBase | null = null,
   ) {}
 
   ngOnInit(): void {
@@ -1925,11 +1883,13 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
 
   toggleSidebar(): void {
     this.isSidebarCollapsed = !this.isSidebarCollapsed;
+    this.cdr.markForCheck();
   }
 
   selectNav(navId: string): void {
     this.activeNav = navId;
     this.applyFilter();
+    this.cdr.markForCheck();
   }
 
   /** Open the compose dialog to start a brand-new secure thread with a contact. */
@@ -1940,10 +1900,12 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
     this.composeMessage = '';
     this.composeError = '';
     this.composeLink = '';
+    this.cdr.markForCheck();
   }
 
   closeCompose(): void {
     this.composeOpen = false;
+    this.cdr.markForCheck();
   }
 
   /**
@@ -2151,6 +2113,7 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
     // Seed the conversation view with the clicked message, then load the full thread + attachments
     // in one batched/cached call via SecureMessagingEngineBase.LoadThreadWindow.
     this.threadMessages = message.threadId ? [message] : [];
+    this.cdr.markForCheck();
     void this.loadSelectedThreadWindow(message);
   }
 
@@ -2412,9 +2375,9 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
 
   // The request/signature panel itself (state, pickers, submit) lives in the shared
   // SecureMessagingActionPanelComponent; these just toggle which mode it opens in.
-  openRequestFiles(): void { this.actionPanel = 'request'; }
-  openSendForSignature(): void { this.actionPanel = 'signature'; }
-  closeActionPanel(): void { this.actionPanel = null; }
+  openRequestFiles(): void { this.actionPanel = 'request'; this.cdr.markForCheck(); }
+  openSendForSignature(): void { this.actionPanel = 'signature'; this.cdr.markForCheck(); }
+  closeActionPanel(): void { this.actionPanel = null; this.cdr.markForCheck(); }
 
   /**
    * Routes clicking a thread attachment:
@@ -2565,13 +2528,19 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
       const item = items.find(i => i.id === id);
       if (item) item.count = n || undefined;
     };
+    const unread = this.messages.filter(m => m.direction === 'Inbound' && !m.isRead).length;
+    const escalated = this.messages.filter(m => m.statusBadge?.type === 'escalated').length;
+    const docs = this.fileRequestThreadIds.size;
+    this.unreadCount = unread;
+    this.escalatedCount = escalated;
+    this.documentCount = docs;
     // Inbox badge = unread inbound; Sent = outbound; Escalated = needs-review.
-    setCount(this.primaryNavItems, 'inbox', this.messages.filter(m => m.direction === 'Inbound' && !m.isRead).length);
+    setCount(this.primaryNavItems, 'inbox', unread);
     setCount(this.primaryNavItems, 'sent', this.messages.filter(m => m.direction === 'Outbound').length);
-    setCount(this.categoryNavItems, 'documents', this.fileRequestThreadIds.size);
+    setCount(this.categoryNavItems, 'documents', docs);
     setCount(this.categoryNavItems, 'archived', this.archivedThreadIds.size);
     setCount(this.categoryNavItems, 'trash', this.deletedThreadIds.size);
-    setCount(this.categoryNavItems, 'escalated', this.messages.filter(m => m.statusBadge?.type === 'escalated').length);
+    setCount(this.categoryNavItems, 'escalated', escalated);
   }
 
   private async loadMessages(): Promise<void> {
@@ -2749,19 +2718,54 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
     return m.personId || m.senderEmail || 'unknown';
   }
 
+  statusBadgeTone(type: StatusBadge['type']): string {
+    switch (type) {
+      case 'escalated':
+        return 'warning';
+      case 'delivered':
+        return 'success';
+      case 'new':
+      case 'replied':
+        return 'info';
+      default:
+        return 'neutral';
+    }
+  }
+
+  private stripMarkdownPreservingLines(content: string): string {
+    return (content || '')
+      .replace(/<[^>]*>/g, '')
+      .replace(/```[^\n]*\n?([\s\S]*?)```/g, '$1')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+      .replace(/^\s{0,3}>\s?/gm, '')
+      .replace(/(\*\*|__)(.*?)\1/g, '$2')
+      .replace(/(\*|_)(.*?)\1/g, '$2')
+      .trim();
+  }
+
+  private stripMarkdownPreview(content: string): string {
+    return this.stripMarkdownPreservingLines(content)
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
   private mapRowToMessageItem(r: CachedSecureMessageRow): SecureMessageItem {
     const content = r.Content ?? '';
     const personId = r.PersonID || undefined;
     const status = r.Status ?? '';
     const direction = r.Direction ?? 'Inbound';
+    const plainBody = this.stripMarkdownPreservingLines(content);
     return {
       id: r.ID,
       senderName: r.Sender ?? 'Unknown',
       senderEmail: r.Sender ?? '',
       personId,
       subject: r.Subject ?? '(no subject)',
-      preview: content.replace(/<[^>]*>/g, '').substring(0, 120),
-      bodyText: content,
+      preview: this.stripMarkdownPreview(content).substring(0, 120),
+      bodyText: plainBody,
       receivedAt: r.ReceivedAt instanceof Date ? r.ReceivedAt : new Date(r.ReceivedAt),
       isRead: status === 'Read' || status === 'Replied' || direction === 'Outbound',
       isStarred: Boolean(r.IsStarred),

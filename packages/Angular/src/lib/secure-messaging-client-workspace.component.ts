@@ -1,4 +1,4 @@
-import { Component, OnInit, Input, Output, EventEmitter, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, Inject, Input, Output, EventEmitter, ChangeDetectorRef } from '@angular/core';
 import { CompositeKey, IMetadataProvider, Metadata, RunView, RunViewParams } from '@memberjunction/core';
 import { UserInfoEngine } from '@memberjunction/core-entities';
 import { GraphQLDataProvider, GraphQLFileStorageClient, GraphQLActionClient } from '@memberjunction/graphql-dataprovider';
@@ -156,34 +156,38 @@ const ADV_PREF_KEY = 'sm.workspace.advanced';
   template: `
 <div class="ws" [attr.data-mode]="mode">
   <div class="ws-inner">
+  <mj-surface class="ws-page-surface" Level="bare" [Frameless]="true" Padding="none">
 
     <!-- CLIENT HEADER -->
-    <div class="client-head">
-      <button class="ch-back" (click)="back()" title="Back to inbox">
-        <i class="fa-solid fa-arrow-left"></i>
-      </button>
-      <div class="avatar">{{ initials }}</div>
-      <div class="ch-id">
-        <div class="ch-name">{{ contactName || 'Contact' }}</div>
-        <div class="ch-meta">
-          @if (contactTitle) { <span><i class="fa-solid fa-briefcase"></i> {{ contactTitle }}</span> }
-          @if (contactEmail) { <span><i class="fa-solid fa-envelope"></i> {{ contactEmail }}</span> }
-          @if (contactPhone) { <span><i class="fa-solid fa-phone"></i> {{ contactPhone }}</span> }
+    <mj-surface class="ws-hero-surface" Level="bare" [Frameless]="true" Padding="none">
+      <mj-card class="client-head" Level="elevated" Elevation="sm" Padding="lg" Gap="none">
+        <div class="client-head-row">
+          <button class="ch-back" type="button" (click)="back()" title="Back to inbox" aria-label="Back to inbox">
+            <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+          </button>
+          <div class="avatar">{{ initials }}</div>
+          <div class="ch-id">
+            <div class="ch-name">{{ contactName || 'Contact' }}</div>
+            <div class="ch-meta">
+              @if (contactTitle) { <span><i class="fa-solid fa-briefcase" aria-hidden="true"></i> {{ contactTitle }}</span> }
+              @if (contactEmail) { <span><i class="fa-solid fa-envelope" aria-hidden="true"></i> {{ contactEmail }}</span> }
+              @if (contactPhone) { <span><i class="fa-solid fa-phone" aria-hidden="true"></i> {{ contactPhone }}</span> }
+            </div>
+          </div>
+          <div class="ch-actions">
+            <div class="adv-toggle" (click)="toggleMode()" title="Show session, compliance & audit detail">
+              <span class="sw"></span> Advanced
+            </div>
+            <mj-badge class="ch-session" [Tone]="sessionBadgeTone" Variant="subtle" Size="sm" Pill [Dot]="session.status === 'Active'">
+              {{ sessionPillLabel }}
+            </mj-badge>
+            <button class="btn btn-primary btn-sm" type="button" (click)="act('message')"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Message</button>
+            <button class="btn btn-secondary btn-sm" type="button" (click)="act('request')"><i class="fa-solid fa-folder-plus" aria-hidden="true"></i> Request files</button>
+            <button class="btn btn-secondary btn-sm" type="button" (click)="act('signature')"><i class="fa-solid fa-file-signature" aria-hidden="true"></i> Send for signature</button>
+          </div>
         </div>
-      </div>
-      <div class="ch-actions">
-        <div class="adv-toggle" (click)="toggleMode()" title="Show session, compliance & audit detail">
-          <span class="sw"></span> Advanced
-        </div>
-        <div class="ch-session" [ngClass]="sessionPillClass">
-          @if (session.status === 'Active') { <span class="pulse"></span> }
-          <i class="fa-solid" [ngClass]="sessionIcon"></i> {{ sessionPillLabel }}
-        </div>
-        <button class="btn btn-primary btn-sm" (click)="act('message')"><i class="fa-solid fa-pen-to-square"></i> Message</button>
-        <button class="btn btn-secondary btn-sm" (click)="act('request')"><i class="fa-solid fa-folder-plus"></i> Request files</button>
-        <button class="btn btn-secondary btn-sm" (click)="act('signature')"><i class="fa-solid fa-file-signature"></i> Send for signature</button>
-      </div>
-    </div>
+      </mj-card>
+    </mj-surface>
 
     <!-- Shared action panel (Request files / Send for signature) -->
     @if (actionPanel && activeThreadId) {
@@ -199,171 +203,173 @@ const ADV_PREF_KEY = 'sm.workspace.advanced';
     }
 
     <!-- STATS (advanced only) -->
-    <div class="stats adv">
-      <div class="stat accent"><div class="v">{{ stats.openThreads }}</div><div class="l"><i class="fa-solid fa-comments"></i> Open threads</div></div>
-      <div class="stat warn"><div class="v">{{ stats.pendingRequests }}</div><div class="l"><i class="fa-solid fa-folder-plus"></i> Pending requests</div></div>
-      <div class="stat violet"><div class="v">{{ stats.awaitingSignature }}</div><div class="l"><i class="fa-solid fa-file-signature"></i> Awaiting signature</div></div>
-      <div class="stat"><div class="v">{{ stats.filesShared }}</div><div class="l"><i class="fa-solid fa-paperclip"></i> Files shared</div></div>
-      <div class="stat"><div class="v">{{ session.lastAccessLabel }}</div><div class="l"><i class="fa-solid fa-clock"></i> Last access</div></div>
-    </div>
+    <mj-surface class="ws-kpi-surface adv" Level="bare" [Frameless]="true" Padding="none" aria-label="Workspace statistics">
+      <div class="stats">
+        <mj-stat-tile class="stat accent" Label="Open threads" [Value]="stats.openThreads" IconName="activity" IconTone="info" Size="sm" Level="elevated" Elevation="sm" />
+        <mj-stat-tile class="stat warn" Label="Pending requests" [Value]="stats.pendingRequests" IconName="alert-triangle" [IconTone]="stats.pendingRequests > 0 ? 'warning' : 'neutral'" [Tone]="stats.pendingRequests > 0 ? 'warning' : 'neutral'" Size="sm" Level="elevated" Elevation="sm" />
+        <mj-stat-tile class="stat violet" Label="Awaiting signature" [Value]="stats.awaitingSignature" IconName="chart-line" IconTone="info" Size="sm" Level="elevated" Elevation="sm" />
+        <mj-stat-tile class="stat" Label="Files shared" [Value]="stats.filesShared" IconName="check" IconTone="success" Size="sm" Level="elevated" Elevation="sm" />
+        <mj-stat-tile class="stat" Label="Last access" [Value]="session.lastAccessLabel" IconName="info" IconTone="neutral" Size="sm" Level="elevated" Elevation="sm" />
+      </div>
+    </mj-surface>
 
     <!-- TABS (Overview/Requests/Documents/Audit are advanced; basic shows only Conversations) -->
     <div class="ws-tabs">
-      <div class="ws-tab adv" [class.active]="tab === 'overview'" (click)="setTab('overview')"><i class="fa-solid fa-layer-group"></i> Overview</div>
-      <div class="ws-tab" [class.active]="tab === 'threads'" (click)="setTab('threads')"><i class="fa-solid fa-comments"></i> Conversations <span class="count-pill">{{ threads.length }}</span></div>
-      <div class="ws-tab adv" [class.active]="tab === 'requests'" (click)="setTab('requests')"><i class="fa-solid fa-list-check"></i> Requests &amp; Signatures <span class="count-pill">{{ requests.length }}</span></div>
-      <div class="ws-tab adv" [class.active]="tab === 'docs'" (click)="setTab('docs')"><i class="fa-solid fa-folder"></i> Documents <span class="count-pill">{{ docs.length }}</span></div>
-      <div class="ws-tab adv" [class.active]="tab === 'audit'" (click)="setTab('audit')"><i class="fa-solid fa-shield-halved"></i> Audit Trail</div>
+      <div class="ws-tab adv" [class.active]="tab === 'overview'" (click)="setTab('overview')"><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Overview</div>
+      <div class="ws-tab" [class.active]="tab === 'threads'" (click)="setTab('threads')"><i class="fa-solid fa-comments" aria-hidden="true"></i> Conversations <mj-badge Tone="neutral" Variant="subtle" Size="xs" Pill>{{ threads.length }}</mj-badge></div>
+      <div class="ws-tab adv" [class.active]="tab === 'requests'" (click)="setTab('requests')"><i class="fa-solid fa-list-check" aria-hidden="true"></i> Requests &amp; Signatures <mj-badge Tone="neutral" Variant="subtle" Size="xs" Pill>{{ requests.length }}</mj-badge></div>
+      <div class="ws-tab adv" [class.active]="tab === 'docs'" (click)="setTab('docs')"><i class="fa-solid fa-folder" aria-hidden="true"></i> Documents <mj-badge Tone="neutral" Variant="subtle" Size="xs" Pill>{{ docs.length }}</mj-badge></div>
+      <div class="ws-tab adv" [class.active]="tab === 'audit'" (click)="setTab('audit')"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Audit Trail</div>
     </div>
 
     <!-- OVERVIEW (advanced) -->
     <div class="pane" [class.active]="tab === 'overview'">
       <div class="grid">
         <div>
-          <div class="panel">
-            <div class="panel-head"><i class="fa-solid fa-comments accent-i"></i><h3>Recent conversations</h3><button class="btn btn-ghost btn-sm" (click)="setTab('threads')">View all</button></div>
+          <mj-card class="panel" Level="elevated" Elevation="sm" Padding="none" Gap="none">
+            <div class="panel-head"><i class="fa-solid fa-comments accent-i" aria-hidden="true"></i><h3>Recent conversations</h3><button class="btn btn-ghost btn-sm" type="button" (click)="setTab('threads')">View all</button></div>
             <div class="panel-body">
               @for (t of threads.slice(0, 4); track t.threadId) {
-                <div class="row" (click)="openThread(t)">
-                  <div class="ic ic-msg"><i class="fa-solid fa-message"></i></div>
-                  <div class="row-main"><div class="row-title">{{ t.title }}</div><div class="row-sub">{{ t.sub }}</div></div>
-                  <div class="row-right">@if (t.badge) { <span class="badge" [ngClass]="t.badge.cls">{{ t.badge.label }}</span> }<span class="row-time">{{ t.time }}</span></div>
-                </div>
+                <mj-row class="row" Density="md" [Interactive]="true" (AfterSelect)="openThread(t)">
+                  <span mjRowLeading class="ic ic-msg" aria-hidden="true"><i class="fa-solid fa-message"></i></span>
+                  <span mjRowContent class="row-main"><div class="row-title">{{ t.title }}</div><div class="row-sub">{{ t.sub }}</div></span>
+                  <span mjRowTrailing class="row-right">@if (t.badge) { <mj-badge [Tone]="badgeTone(t.badge.cls)" Variant="subtle" Size="xs" Pill>{{ t.badge.label }}</mj-badge> }<span class="row-time">{{ t.time }}</span></span>
+                </mj-row>
               }
               @if (threads.length === 0 && !loading) { <div class="empty">No conversations yet.</div> }
             </div>
-          </div>
-          <div class="panel">
-            <div class="panel-head"><i class="fa-solid fa-list-check warn-i"></i><h3>Open requests &amp; signatures</h3><button class="btn btn-ghost btn-sm" (click)="setTab('requests')">View all</button></div>
+          </mj-card>
+          <mj-card class="panel" Level="elevated" Elevation="sm" Padding="none" Gap="none">
+            <div class="panel-head"><i class="fa-solid fa-list-check warn-i" aria-hidden="true"></i><h3>Open requests &amp; signatures</h3><button class="btn btn-ghost btn-sm" type="button" (click)="setTab('requests')">View all</button></div>
             <div class="panel-body">
               @for (r of openRequests().slice(0, 4); track r.id) {
-                <div class="row">
-                  <div class="ic" [ngClass]="r.kind === 'signature' ? 'ic-sign' : 'ic-file'"><i class="fa-solid" [ngClass]="r.kind === 'signature' ? 'fa-file-signature' : 'fa-folder-plus'"></i></div>
-                  <div class="row-main"><div class="row-title">{{ r.title }}</div><div class="row-sub">{{ r.sub }}</div></div>
-                  <div class="row-right"><span class="badge" [ngClass]="r.badge.cls">{{ r.badge.label }}</span><span class="row-time">{{ r.time }}</span></div>
-                </div>
+                <mj-row class="row" Density="md" [Interactive]="false">
+                  <span mjRowLeading class="ic" [ngClass]="r.kind === 'signature' ? 'ic-sign' : 'ic-file'" aria-hidden="true"><i class="fa-solid" [ngClass]="r.kind === 'signature' ? 'fa-file-signature' : 'fa-folder-plus'"></i></span>
+                  <span mjRowContent class="row-main"><div class="row-title">{{ r.title }}</div><div class="row-sub">{{ r.sub }}</div></span>
+                  <span mjRowTrailing class="row-right"><mj-badge [Tone]="badgeTone(r.badge.cls)" Variant="subtle" Size="xs" Pill>{{ r.badge.label }}</mj-badge><span class="row-time">{{ r.time }}</span></span>
+                </mj-row>
               }
               @if (openRequests().length === 0 && !loading) { <div class="empty">Nothing outstanding.</div> }
             </div>
-          </div>
+          </mj-card>
         </div>
         <div class="adv">
-          <div class="panel">
-            <div class="panel-head"><i class="fa-solid fa-key accent-i"></i><h3>Session &amp; security</h3></div>
-            <div class="sec-item"><span class="k">Status</span><span class="v" [ngClass]="sessionTextClass"><i class="fa-solid" [ngClass]="sessionIcon"></i> {{ session.status }}</span></div>
+          <mj-card class="panel" Level="elevated" Elevation="sm" Padding="none" Gap="none">
+            <div class="panel-head"><i class="fa-solid fa-key accent-i" aria-hidden="true"></i><h3>Session &amp; security</h3></div>
+            <div class="sec-item"><span class="k">Status</span><span class="v" [ngClass]="sessionTextClass"><i class="fa-solid" [ngClass]="sessionIcon" aria-hidden="true"></i> {{ session.status }}</span></div>
             <div class="sec-item"><span class="k">Token</span><span class="v"><span class="sec-key">{{ session.tokenMasked }}</span></span></div>
             <div class="sec-item"><span class="k">Auth method</span><span class="v">Magic link (passwordless)</span></div>
             <div class="sec-item"><span class="k">Expires</span><span class="v">{{ session.expiresLabel }}</span></div>
             <div class="sec-item"><span class="k">Last access</span><span class="v">{{ session.lastAccessLabel }}</span></div>
             <div class="sec-actions">
-              <button class="btn btn-secondary btn-sm" [disabled]="!session.id || sessionBusy" (click)="sendNewLink()"><i class="fa-solid fa-wand-magic-sparkles"></i> Send new link</button>
-              <button class="btn btn-sm btn-danger" [disabled]="!session.id || session.status === 'Revoked' || sessionBusy" (click)="revoke()"><i class="fa-solid fa-ban"></i> Revoke</button>
+              <button class="btn btn-secondary btn-sm" type="button" [disabled]="!session.id || sessionBusy" (click)="sendNewLink()"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Send new link</button>
+              <button class="btn btn-sm btn-danger" type="button" [disabled]="!session.id || session.status === 'Revoked' || sessionBusy" (click)="revoke()"><i class="fa-solid fa-ban" aria-hidden="true"></i> Revoke</button>
             </div>
             @if (newLink) {
               <div class="sec-link-row">
                 <input class="sec-link" type="text" [value]="newLink" readonly (focus)="selectInputText($event)">
-                <button class="btn btn-secondary btn-sm" (click)="copyNewLink()"><i class="fa-solid fa-copy"></i> Copy</button>
+                <button class="btn btn-secondary btn-sm" type="button" (click)="copyNewLink()"><i class="fa-solid fa-copy" aria-hidden="true"></i> Copy</button>
               </div>
               <p class="sec-link-hint">Send this single-use link to the contact. It re-activates their secure session.</p>
             }
-          </div>
-          <div class="panel">
-            <div class="panel-head"><i class="fa-solid fa-certificate ok-i"></i><h3>Compliance</h3></div>
+          </mj-card>
+          <mj-card class="panel" Level="elevated" Elevation="sm" Padding="none" Gap="none">
+            <div class="panel-head"><i class="fa-solid fa-certificate ok-i" aria-hidden="true"></i><h3>Compliance</h3></div>
             <div class="compliance">
-              <span class="comp-badge"><i class="fa-solid fa-lock"></i> AES-256 at rest</span>
-              <span class="comp-badge"><i class="fa-solid fa-shield"></i> SOC 2 Type II</span>
-              <span class="comp-badge"><i class="fa-solid fa-user-shield"></i> HIPAA</span>
-              <span class="comp-badge"><i class="fa-solid fa-globe"></i> GDPR</span>
-              <span class="comp-badge"><i class="fa-solid fa-clock-rotate-left"></i> Full audit</span>
+              <mj-badge Tone="success" Variant="subtle" Size="sm" Pill Icon="check">AES-256 at rest</mj-badge>
+              <mj-badge Tone="success" Variant="subtle" Size="sm" Pill Icon="check">SOC 2 Type II</mj-badge>
+              <mj-badge Tone="success" Variant="subtle" Size="sm" Pill Icon="check">HIPAA</mj-badge>
+              <mj-badge Tone="success" Variant="subtle" Size="sm" Pill Icon="check">GDPR</mj-badge>
+              <mj-badge Tone="success" Variant="subtle" Size="sm" Pill Icon="check">Full audit</mj-badge>
             </div>
-          </div>
+          </mj-card>
         </div>
       </div>
     </div>
 
     <!-- CONVERSATIONS (basic + advanced) -->
     <div class="pane" [class.active]="tab === 'threads'">
-      <div class="panel">
-        <div class="panel-head"><i class="fa-solid fa-comments accent-i"></i><h3>All conversations</h3><button class="btn btn-primary btn-sm" (click)="act('message')"><i class="fa-solid fa-plus"></i> New</button></div>
+      <mj-card class="panel" Level="elevated" Elevation="sm" Padding="none" Gap="none">
+        <div class="panel-head"><i class="fa-solid fa-comments accent-i" aria-hidden="true"></i><h3>All conversations</h3><button class="btn btn-primary btn-sm" type="button" (click)="act('message')"><i class="fa-solid fa-plus" aria-hidden="true"></i> New</button></div>
         <div class="panel-body">
           @for (t of threads; track t.threadId) {
-            <div class="row" (click)="openThread(t)">
-              <div class="ic ic-msg"><i class="fa-solid fa-message"></i></div>
-              <div class="row-main"><div class="row-title">{{ t.title }}</div><div class="row-sub">{{ t.sub }}</div></div>
-              <div class="row-right">@if (t.badge) { <span class="badge" [ngClass]="t.badge.cls">{{ t.badge.label }}</span> }<span class="row-time">{{ t.time }}</span><i class="fa-solid fa-chevron-right chev"></i></div>
-            </div>
+            <mj-row class="row" Density="md" [Interactive]="true" (AfterSelect)="openThread(t)">
+              <span mjRowLeading class="ic ic-msg" aria-hidden="true"><i class="fa-solid fa-message"></i></span>
+              <span mjRowContent class="row-main"><div class="row-title">{{ t.title }}</div><div class="row-sub">{{ t.sub }}</div></span>
+              <span mjRowTrailing class="row-right">@if (t.badge) { <mj-badge [Tone]="badgeTone(t.badge.cls)" Variant="subtle" Size="xs" Pill>{{ t.badge.label }}</mj-badge> }<span class="row-time">{{ t.time }}</span><i class="fa-solid fa-chevron-right chev" aria-hidden="true"></i></span>
+            </mj-row>
           }
           @if (threads.length === 0 && !loading) { <div class="empty">No conversations yet.</div> }
           @if (loading) { <div class="empty">Loading…</div> }
         </div>
-      </div>
+      </mj-card>
     </div>
 
     <!-- REQUESTS & SIGNATURES (advanced) -->
     <div class="pane" [class.active]="tab === 'requests'">
-      <div class="panel">
-        <div class="panel-head"><i class="fa-solid fa-list-check warn-i"></i><h3>Requests &amp; signatures</h3></div>
+      <mj-card class="panel" Level="elevated" Elevation="sm" Padding="none" Gap="none">
+        <div class="panel-head"><i class="fa-solid fa-list-check warn-i" aria-hidden="true"></i><h3>Requests &amp; signatures</h3></div>
         <div class="panel-body">
           @for (r of requests; track r.id) {
-            <div class="row">
-              <div class="ic" [ngClass]="r.kind === 'signature' ? 'ic-sign' : 'ic-file'"><i class="fa-solid" [ngClass]="r.kind === 'signature' ? 'fa-file-signature' : 'fa-folder-plus'"></i></div>
-              <div class="row-main"><div class="row-title">{{ r.title }}</div><div class="row-sub">{{ r.sub }}</div></div>
-              <div class="row-right">
-                <span class="badge" [ngClass]="r.badge.cls">{{ r.badge.label }}</span>
+            <mj-row class="row" Density="md" [Interactive]="false">
+              <span mjRowLeading class="ic" [ngClass]="r.kind === 'signature' ? 'ic-sign' : 'ic-file'" aria-hidden="true"><i class="fa-solid" [ngClass]="r.kind === 'signature' ? 'fa-file-signature' : 'fa-folder-plus'"></i></span>
+              <span mjRowContent class="row-main"><div class="row-title">{{ r.title }}</div><div class="row-sub">{{ r.sub }}</div></span>
+              <span mjRowTrailing class="row-right">
+                <mj-badge [Tone]="badgeTone(r.badge.cls)" Variant="subtle" Size="xs" Pill>{{ r.badge.label }}</mj-badge>
                 <span class="row-time">{{ r.time }}</span>
                 @if (r.kind === 'file' && r.status === 'Pending') {
-                  <button class="btn btn-sm btn-danger" [disabled]="cancellingId === r.id" (click)="cancelRequest(r)" title="Cancel this request">
-                    <i class="fa-solid" [ngClass]="cancellingId === r.id ? 'fa-spinner fa-spin' : 'fa-ban'"></i>
+                  <button class="btn btn-sm btn-danger" type="button" [disabled]="cancellingId === r.id" (click)="cancelRequest(r)" title="Cancel this request">
+                    <i class="fa-solid" [ngClass]="cancellingId === r.id ? 'fa-spinner fa-spin' : 'fa-ban'" aria-hidden="true"></i>
                   </button>
                 }
-              </div>
-            </div>
+              </span>
+            </mj-row>
           }
           @if (requests.length === 0 && !loading) { <div class="empty">No requests or signatures.</div> }
         </div>
-      </div>
+      </mj-card>
     </div>
 
     <!-- DOCUMENTS (advanced) -->
     <div class="pane" [class.active]="tab === 'docs'">
-      <div class="panel">
-        <div class="panel-head"><i class="fa-solid fa-folder accent-i"></i><h3>All documents</h3></div>
+      <mj-card class="panel" Level="elevated" Elevation="sm" Padding="none" Gap="none">
+        <div class="panel-head"><i class="fa-solid fa-folder accent-i" aria-hidden="true"></i><h3>All documents</h3></div>
         <div class="panel-body">
           @for (d of docs; track d.id) {
-            <div class="row" (click)="openDoc(d, $event)">
-              <div class="ic" [ngClass]="d.iconClass"><i class="fa-solid" [ngClass]="docIcon(d)"></i></div>
-              <div class="row-main">
+            <mj-row class="row" Density="md" [Interactive]="true" (AfterSelect)="openDoc(d)">
+              <span mjRowLeading class="ic" [ngClass]="d.iconClass" aria-hidden="true"><i class="fa-solid" [ngClass]="docIcon(d)"></i></span>
+              <span mjRowContent class="row-main">
                 <div class="row-title">
                   {{ d.filename }}
                   @if (d.artifactId) {
-                    <span class="badge badge-delivered">MJ Doc</span>
+                    <mj-badge Tone="info" Variant="subtle" Size="xs" Pill>MJ Doc</mj-badge>
                   }
                 </div>
                 <div class="row-sub">{{ d.sub }}</div>
-              </div>
-              <div class="row-right">
+              </span>
+              <span mjRowTrailing class="row-right">
                 @if (d.artifactId) {
-                  <i class="fa-solid fa-eye chev" title="Preview in place"></i>
+                  <i class="fa-solid fa-eye chev" title="Preview in place" aria-hidden="true"></i>
                 } @else {
-                  <i class="fa-solid fa-download chev" title="Download"></i>
+                  <i class="fa-solid fa-download chev" title="Download" aria-hidden="true"></i>
                 }
-              </div>
-            </div>
+              </span>
+            </mj-row>
           }
           @if (docs.length === 0 && !loading) { <div class="empty">No documents shared yet.</div> }
         </div>
-      </div>
+      </mj-card>
     </div>
 
     <!-- AUDIT TRAIL (advanced) -->
     <div class="pane" [class.active]="tab === 'audit'">
-      <div class="panel">
-        <div class="panel-head"><i class="fa-solid fa-shield-halved ok-i"></i><h3>Complete chain of custody</h3></div>
-        <div class="audit-note"><i class="fa-solid fa-circle-info"></i> Every delivery, access, message, and document action is timestamped via MJ Record Changes — immutable and exportable for regulators.</div>
+      <mj-card class="panel" Level="elevated" Elevation="sm" Padding="none" Gap="none">
+        <div class="panel-head"><i class="fa-solid fa-shield-halved ok-i" aria-hidden="true"></i><h3>Complete chain of custody</h3></div>
+        <div class="audit-note"><mj-icon Name="info" Size="sm" Tone="info" [Decorative]="true" /><span>Every delivery, access, message, and document action is timestamped via MJ Record Changes — immutable and exportable for regulators.</span></div>
         <div class="timeline">
           @for (a of audit; track $index) {
             <div class="tl-item">
-              <div class="tl-dot" [ngClass]="a.kind"><i class="fa-solid" [ngClass]="a.icon"></i></div>
+              <div class="tl-dot" [ngClass]="a.kind"><i class="fa-solid" [ngClass]="a.icon" aria-hidden="true"></i></div>
               <div class="tl-title">{{ a.title }}</div>
               <div class="tl-desc">{{ a.desc }}</div>
               <div class="tl-time">{{ a.time }}</div>
@@ -371,9 +377,10 @@ const ADV_PREF_KEY = 'sm.workspace.advanced';
           }
           @if (audit.length === 0 && !loading) { <div class="empty">No recorded activity yet.</div> }
         </div>
-      </div>
+      </mj-card>
     </div>
 
+  </mj-surface>
   </div>
 
   <mj-secure-messaging-artifact-preview
@@ -388,27 +395,24 @@ const ADV_PREF_KEY = 'sm.workspace.advanced';
     (Closed)="closeDocPreview()">
   </mj-secure-messaging-artifact-preview>
 
-  <div class="toast" [class.show]="toastShown"><i class="fa-solid fa-circle-check"></i><span>{{ toastMsg }}</span></div>
+  <div class="toast" [class.show]="toastShown"><mj-icon Name="check" Size="sm" Tone="success" [Decorative]="true" /><span>{{ toastMsg }}</span></div>
 </div>
 `,
   styles: [`
 :host { display:block; height:100%; font-family:Inter,-apple-system,system-ui,sans-serif; color:var(--mj-text-primary); }
 .ws { height:100%; overflow-y:auto; padding:22px 26px 40px; box-sizing:border-box; background:var(--mj-bg-page); }
 .ws-inner { max-width:1240px; margin:0 auto; }
+.ws-page-surface, .ws-hero-surface, .ws-kpi-surface { display:block; }
 
 .avatar { width:64px; height:64px; border-radius:50%; background:var(--mj-status-warning); color:var(--mj-text-inverse); display:flex; align-items:center; justify-content:center; font-size:22px; font-weight:700; flex-shrink:0; }
-.client-head { background:var(--mj-bg-surface); border:1px solid var(--mj-border-default); border-radius:16px; box-shadow:var(--mj-shadow-sm); padding:22px 24px; display:flex; align-items:center; gap:20px; }
+.client-head { --mj-card-radius:16px; }
+.client-head-row { display:flex; align-items:center; gap:20px; flex-wrap:wrap; }
 .ch-back { flex-shrink:0; width:36px; height:36px; border-radius:50%; border:1px solid var(--mj-border-default); background:var(--mj-bg-surface); color:var(--mj-text-secondary); cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:15px; }
 .ch-back:hover { background:var(--mj-bg-surface-hover); color:var(--mj-text-primary); }
 .ch-name { font-size:22px; font-weight:800; letter-spacing:-.01em; }
 .ch-meta { display:flex; align-items:center; gap:16px; margin-top:6px; font-size:13px; color:var(--mj-text-muted); flex-wrap:wrap; }
 .ch-meta span { display:inline-flex; align-items:center; gap:6px; }
 .ch-actions { margin-left:auto; display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; align-items:center; }
-.ch-session { display:flex; align-items:center; gap:8px; background:var(--mj-status-success-bg); border:1px solid var(--mj-status-success-border); color:var(--mj-status-success-text); padding:7px 13px; border-radius:999px; font-size:12px; font-weight:700; }
-.ch-session.revoked { background:var(--mj-status-error-bg); border-color:var(--mj-status-error-border); color:var(--mj-status-error-text); }
-.ch-session.expired { background:var(--mj-status-warning-bg); border-color:var(--mj-status-warning-border); color:var(--mj-status-warning-text); }
-.pulse { width:8px; height:8px; border-radius:50%; background:var(--mj-status-success); box-shadow:0 0 0 0 color-mix(in srgb, var(--mj-status-success) 50%, transparent); animation:pulse 2s infinite; }
-@keyframes pulse { 0%{box-shadow:0 0 0 0 color-mix(in srgb, var(--mj-status-success) 50%, transparent)} 70%{box-shadow:0 0 0 7px color-mix(in srgb, var(--mj-status-success) 0%, transparent)} 100%{box-shadow:0 0 0 0 color-mix(in srgb, var(--mj-status-success) 0%, transparent)} }
 
 /* Advanced toggle */
 .adv-toggle { display:inline-flex; align-items:center; gap:8px; font-size:12px; font-weight:600; color:var(--mj-text-muted); cursor:pointer; user-select:none; padding:6px 11px; border:1px solid var(--mj-border-default); border-radius:999px; background:var(--mj-bg-surface); transition:all .15s; }
@@ -425,21 +429,19 @@ const ADV_PREF_KEY = 'sm.workspace.advanced';
 
 /* Stats */
 .stats { display:grid; grid-template-columns:repeat(5,1fr); gap:14px; margin-top:16px; }
-.stat { background:var(--mj-bg-surface); border:1px solid var(--mj-border-default); border-radius:12px; box-shadow:var(--mj-shadow-sm); padding:16px 18px; }
-.stat .v { font-size:26px; font-weight:800; letter-spacing:-.02em; }
-.stat .l { font-size:12px; color:var(--mj-text-muted); margin-top:2px; display:flex; align-items:center; gap:6px; }
-.stat.accent .v { color:var(--mj-brand-primary); } .stat.warn .v { color:var(--mj-status-warning-text); } .stat.violet .v { color:var(--mj-brand-tertiary); }
+.stat.accent { --mj-metric-text:var(--mj-brand-primary); }
+.stat.warn { --mj-metric-text:var(--mj-status-warning-text); }
+.stat.violet { --mj-metric-text:var(--mj-brand-tertiary, var(--mj-brand-primary)); }
 
 /* Tabs */
 .ws-tabs { display:flex; gap:2px; margin-top:22px; border-bottom:1px solid var(--mj-border-default); }
 .ws-tab { padding:11px 18px; font-size:13.5px; font-weight:600; color:var(--mj-text-muted); cursor:pointer; border-bottom:2px solid transparent; display:flex; align-items:center; gap:8px; }
 .ws-tab:hover { color:var(--mj-text-primary); }
 .ws-tab.active { color:var(--mj-brand-primary); border-bottom-color:var(--mj-brand-primary); }
-.count-pill { background:var(--mj-bg-surface-sunken); color:var(--mj-text-secondary); font-size:11px; padding:1px 7px; border-radius:999px; }
 
 .grid { display:grid; grid-template-columns:1.7fr 1fr; gap:20px; margin-top:20px; align-items:start; }
 .pane { display:none; } .pane.active { display:block; }
-.panel { background:var(--mj-bg-surface); border:1px solid var(--mj-border-default); border-radius:12px; box-shadow:var(--mj-shadow-sm); margin-bottom:20px; overflow:hidden; }
+.panel { margin-bottom:20px; overflow:hidden; }
 .panel-head { display:flex; align-items:center; gap:10px; padding:14px 18px; border-bottom:1px solid var(--mj-border-default); }
 .panel-head h3 { margin:0; font-size:14px; font-weight:700; }
 .panel-head .btn { margin-left:auto; }
@@ -447,22 +449,23 @@ const ADV_PREF_KEY = 'sm.workspace.advanced';
 .panel-body { padding:6px 0; }
 .empty { padding:18px; font-size:13px; color:var(--mj-text-disabled); text-align:center; }
 
-.row { display:flex; align-items:center; gap:14px; padding:13px 18px; border-bottom:1px solid var(--mj-border-subtle); cursor:pointer; transition:background .15s; }
+.row {
+  --mj-row-padding-block:13px;
+  --mj-row-padding-inline:18px;
+  --mj-row-gap:14px;
+  --mj-row-radius:0px;
+  border-bottom:1px solid var(--mj-border-subtle);
+}
 .row:last-child { border-bottom:none; }
-.row:hover { background:var(--mj-bg-surface-hover); }
 .row .ic { width:36px; height:36px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:14px; flex-shrink:0; }
 .ic-msg { background:var(--mj-status-info-bg); color:var(--mj-status-info-text); } .ic-file { background:var(--mj-status-info-bg); color:var(--mj-brand-primary); } .ic-sign { background:var(--mj-status-warning-bg); color:var(--mj-status-warning-text); }
 .ic-pdf { background:var(--mj-status-error-bg); color:var(--mj-status-error-text); } .ic-xls { background:var(--mj-status-success-bg); color:var(--mj-status-success-text); } .ic-img { background:color-mix(in srgb, var(--mj-brand-tertiary) 12%, var(--mj-bg-surface)); color:var(--mj-brand-tertiary); } .ic-word { background:var(--mj-status-info-bg); color:var(--mj-status-info-text); } .ic-generic { background:var(--mj-bg-surface-sunken); color:var(--mj-text-muted); }
 .row-main { min-width:0; flex:1; }
-.row-title { font-size:13.5px; font-weight:600; }
+.row-title { font-size:13.5px; font-weight:600; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .row-sub { font-size:12px; color:var(--mj-text-muted); margin-top:2px; }
 .row-right { margin-left:auto; display:flex; align-items:center; gap:12px; flex-shrink:0; }
 .row-time { font-size:11px; color:var(--mj-text-disabled); }
 .chev { color:var(--mj-text-disabled); font-size:11px; }
-
-.badge { font-size:11px; font-weight:700; padding:2px 9px; border-radius:999px; }
-.badge-review { background:var(--mj-status-warning-bg); color:var(--mj-status-warning-text); } .badge-replied { background:var(--mj-status-success-bg); color:var(--mj-status-success-text); } .badge-delivered { background:var(--mj-status-info-bg); color:var(--mj-status-info-text); }
-.badge-pending { background:var(--mj-status-warning-bg); color:var(--mj-status-warning-text); } .badge-sent { background:var(--mj-status-warning-bg); color:var(--mj-status-warning-text); } .badge-done { background:var(--mj-status-success-bg); color:var(--mj-status-success-text); } .badge-cancelled { background:var(--mj-bg-surface-sunken); color:var(--mj-text-muted); }
 
 /* Session & security */
 .sec-item { display:flex; align-items:center; gap:12px; padding:12px 18px; border-bottom:1px solid var(--mj-border-subtle); font-size:13px; }
@@ -478,10 +481,9 @@ const ADV_PREF_KEY = 'sm.workspace.advanced';
 .sec-link-hint { margin:0; padding:0 18px 14px; font-size:11px; color:var(--mj-text-muted); }
 
 .compliance { display:flex; flex-wrap:wrap; gap:8px; padding:14px 18px; }
-.comp-badge { display:inline-flex; align-items:center; gap:6px; font-size:11px; font-weight:700; color:var(--mj-status-success-text); background:var(--mj-status-success-bg); border:1px solid var(--mj-status-success-border); padding:5px 10px; border-radius:999px; }
 
 /* Audit timeline */
-.audit-note { padding:12px 18px; font-size:12px; color:var(--mj-text-muted); border-bottom:1px solid var(--mj-border-subtle); }
+.audit-note { display:flex; align-items:center; gap:8px; padding:12px 18px; font-size:12px; color:var(--mj-text-muted); border-bottom:1px solid var(--mj-border-subtle); }
 .timeline { position:relative; padding:14px 18px 14px 44px; }
 .timeline::before { content:''; position:absolute; left:27px; top:18px; bottom:18px; width:2px; background:var(--mj-border-default); }
 .tl-item { position:relative; padding-bottom:20px; }
@@ -502,7 +504,6 @@ const ADV_PREF_KEY = 'sm.workspace.advanced';
 
 .toast { position:fixed; bottom:22px; left:22px; background:var(--mj-text-primary); color:var(--mj-text-inverse); padding:11px 16px; border-radius:10px; font-size:13px; display:flex; align-items:center; gap:9px; opacity:0; transform:translateY(8px); pointer-events:none; transition:all .2s; z-index:50; }
 .toast.show { opacity:1; transform:translateY(0); }
-.toast i { color:var(--mj-status-success); }
 
 @media (max-width:1080px){ .stats{ grid-template-columns:repeat(2,1fr); } .grid{ grid-template-columns:1fr; } }
 `]
@@ -582,7 +583,7 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
   /** Portal session IDs belonging to this contact (captured in Wave 1 to avoid redundant audit queries). */
   private sessionIds: string[] = [];
 
-  constructor(private cdr: ChangeDetectorRef) {}
+  constructor(@Inject(ChangeDetectorRef) private cdr: ChangeDetectorRef) {}
 
   async ngOnInit(): Promise<void> {
     // initialMode (host override) wins over the persisted preference.
@@ -839,7 +840,7 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
       const status = String(latest.Status || 'New');
       return {
         threadId: tid,
-        title: latest.Subject || 'Conversation',
+        title: this.stripMarkdown(latest.Subject || 'Conversation'),
         sub: `${count} message${count === 1 ? '' : 's'} · ${status.toLowerCase()}`,
         time: this.shortDate(latest.ReceivedAt),
         badge: this.threadBadge(status),
@@ -850,7 +851,7 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
   private mapFileRequestRows(rows: WorkspaceFileRequestRow[]): RequestRow[] {
     return rows.map(r => ({
       id: String(r.ID),
-      title: String(r.Title || 'File request'),
+      title: this.stripMarkdown(String(r.Title || 'File request')),
       sub: 'File request' + (r.DueAt ? ` · due ${this.shortDate(r.DueAt)}` : ''),
       time: this.shortDate(r.__mj_CreatedAt),
       kind: 'file' as const,
@@ -862,7 +863,7 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
   private mapSignatureRequestRows(rows: WorkspaceSignatureRequestRow[]): RequestRow[] {
     return rows.map(r => ({
       id: String(r.ID),
-      title: String(r.Name || 'Signature request'),
+      title: this.stripMarkdown(String(r.Name || 'Signature request')),
       sub: 'Signature' + (r.ExternalEnvelopeID ? ' · envelope sent' : ''),
       time: this.shortDate(r.__mj_CreatedAt),
       kind: 'signature' as const,
@@ -1217,6 +1218,14 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
   get sessionPillClass(): string {
     return this.session.status === 'Revoked' ? 'revoked' : this.session.status === 'Expired' ? 'expired' : '';
   }
+  get sessionBadgeTone(): string {
+    switch (this.session.status) {
+      case 'Active': return 'success';
+      case 'Revoked': return 'error';
+      case 'Expired': return 'warning';
+      default: return 'neutral';
+    }
+  }
   get sessionPillLabel(): string {
     switch (this.session.status) {
       case 'Active': return 'Secure session active';
@@ -1230,6 +1239,36 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
   }
   get sessionTextClass(): string {
     return this.session.status === 'Active' ? 'ok' : this.session.status === 'Revoked' ? 'bad' : 'warn';
+  }
+
+  badgeTone(cls: string): string {
+    switch (cls) {
+      case 'badge-done':
+      case 'badge-replied':
+        return 'success';
+      case 'badge-review':
+      case 'badge-pending':
+      case 'badge-sent':
+        return 'warning';
+      case 'badge-delivered':
+        return 'info';
+      default:
+        return 'neutral';
+    }
+  }
+
+  private stripMarkdown(raw: string): string {
+    return (raw || '')
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+      .replace(/^\s{0,3}>\s?/gm, '')
+      .replace(/(\*\*|__)(.*?)\1/g, '$2')
+      .replace(/(\*|_)(.*?)\1/g, '$2')
+      .replace(/\s+/g, ' ')
+      .trim();
   }
 
   openRequests(): RequestRow[] {
