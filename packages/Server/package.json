@@ -1,7 +1,7 @@
 {
   "name": "@mj-biz-apps/secure-messaging-server",
   "type": "module",
-  "version": "2.1.0",
+  "version": "6.3.0-edge.1",
   "description": "MJ Secure Messaging server bootstrap - REST API routes, Secure Web communication provider, and class registrations.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -13,7 +13,8 @@
   ],
   "scripts": {
     "prebuild": "mj codegen manifest --exclude-packages @memberjunction --no-sync-deps --scan-dist --output ./src/generated/class-registrations-manifest.ts || echo 'Warning: mj codegen manifest not available, using existing manifest'",
-    "build": "tsc && tsc-alias -f"
+    "build": "tsc && tsc-alias -f",
+    "test": "DB_HOST=localhost DB_DATABASE=test DB_USERNAME=test DB_PASSWORD=test node --test src/__tests__/*.test.mjs"
   },
   "author": "MemberJunction.com",
   "license": "MIT",
@@ -39,9 +40,9 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
-    "@mj-biz-apps/secure-messaging-entities": "2.1.0",
-    "@mj-biz-apps/secure-messaging-actions": "2.1.0",
-    "@mj-biz-apps/secure-messaging-core": "2.1.0",
+    "@mj-biz-apps/secure-messaging-entities": "6.3.0-edge.1",
+    "@mj-biz-apps/secure-messaging-actions": "6.3.0-edge.1",
+    "@mj-biz-apps/secure-messaging-core": "6.3.0-edge.1",
     "express": "^5.1.0",
     "multer": "^2.0.0",
     "class-validator": "^0.14.3"

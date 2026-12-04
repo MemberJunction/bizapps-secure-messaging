@@ -1,0 +1,151 @@
+<mj-surface
+  class="sm-aqw-surface"
+  Level="bare"
+  [Frameless]="true"
+  Padding="none"
+  [attr.data-compact]="IsCompactSurface ? 'true' : 'false'"
+  aria-label="Secure Messaging Action Queue">
+  <mj-card class="sm-aqw-card" Level="elevated" Elevation="sm" Padding="md" Gap="sm">
+    <div mjCardHeader class="sm-aqw-header">
+      <div class="sm-aqw-title-group">
+        <mj-icon
+          Name="activity"
+          Size="sm"
+          [Tone]="OverdueCount > 0 ? 'error' : TotalPendingCount > 0 ? 'warning' : 'success'"
+          [Decorative]="true" />
+        <span class="sm-aqw-title">Action Queue</span>
+        <mj-badge
+          [Tone]="OverdueCount > 0 ? 'error' : TotalPendingCount > 0 ? 'warning' : 'success'"
+          Variant="subtle"
+          Size="xs"
+          Pill>
+          {{ TotalPendingCount }} pending
+        </mj-badge>
+      </div>
+      <div class="sm-aqw-filters">
+        <mj-badge
+          [Tone]="EffectiveFilterKind === 'all' ? 'info' : 'neutral'"
+          [Variant]="EffectiveFilterKind === 'all' ? 'solid' : 'outline'"
+          Size="xs"
+          Pill
+          [Interactive]="true"
+          AriaLabel="Show all pending actions"
+          (Activated)="SetFilterKind('all')">
+          All
+        </mj-badge>
+        <mj-badge
+          [Tone]="EffectiveFilterKind === 'file-request' ? 'info' : 'neutral'"
+          [Variant]="EffectiveFilterKind === 'file-request' ? 'solid' : 'outline'"
+          Size="xs"
+          Pill
+          [Interactive]="true"
+          AriaLabel="Show pending file requests"
+          (Activated)="SetFilterKind('file-request')">
+          Files
+        </mj-badge>
+        <mj-badge
+          [Tone]="EffectiveFilterKind === 'signature-request' ? 'info' : 'neutral'"
+          [Variant]="EffectiveFilterKind === 'signature-request' ? 'solid' : 'outline'"
+          Size="xs"
+          Pill
+          [Interactive]="true"
+          AriaLabel="Show pending signature requests"
+          (Activated)="SetFilterKind('signature-request')">
+          Signatures
+        </mj-badge>
+      </div>
+    </div>
+
+    <div mjCardBody class="sm-aqw-body">
+      <div class="sm-aqw-kpi-row">
+        <mj-stat-tile
+          class="sm-aqw-stat"
+          Label="Pending Actions"
+          [Value]="TotalPendingCount"
+          [IconName]="OverdueCount > 0 ? 'alert-triangle' : 'activity'"
+          [IconTone]="OverdueCount > 0 ? 'error' : 'info'"
+          [Tone]="OverdueCount > 0 ? 'error' : TotalPendingCount > 0 ? 'warning' : 'success'"
+          Size="sm"
+          Level="sunken"
+          Padding="sm"
+          [BadgeText]="OverdueCount > 0 ? OverdueCount + ' overdue' : 'On schedule'"
+          [BadgeTone]="OverdueCount > 0 ? 'error' : 'success'"
+          BadgeVariant="subtle" />
+        <mj-metric
+          class="sm-aqw-metric"
+          Label="File / Signature"
+          [Value]="PendingFileRequestCount"
+          [Unit]="'/ ' + PendingSignatureCount + ' sig'"
+          Size="sm"
+          Density="sm"
+          Tone="neutral" />
+      </div>
+
+      @if (IsLoading) {
+        <mj-card Level="sunken" Padding="sm" Gap="none">
+          <mj-row Density="sm" [Interactive]="false">
+            <span mjRowLeading aria-hidden="true">
+              <mj-icon Name="activity" Size="sm" Tone="info" [Decorative]="true" />
+            </span>
+            <span mjRowContent class="sm-aqw-muted">Loading pending file and signature actions...</span>
+          </mj-row>
+        </mj-card>
+      } @else if (ErrorMessage) {
+        <mj-card Level="sunken" Padding="sm" Gap="none" Tone="error">
+          <mj-row Density="sm" [Interactive]="false">
+            <span mjRowLeading aria-hidden="true">
+              <mj-icon Name="alert-triangle" Size="sm" Tone="error" [Decorative]="true" />
+            </span>
+            <span mjRowContent>{{ ErrorMessage }}</span>
+          </mj-row>
+        </mj-card>
+      } @else if (VisibleActions.length > 0) {
+        <div class="sm-aqw-list" role="list">
+          @for (item of VisibleActions; track item.Key) {
+            <mj-row
+              class="sm-aqw-row"
+              [Density]="IsCompactSurface ? 'sm' : 'md'"
+              [Interactive]="true"
+              (AfterSelect)="OnOpenAction(item)">
+              <span mjRowLeading aria-hidden="true">
+                <mj-icon
+                  [Name]="item.IsOverdue ? 'alert-triangle' : item.Kind === 'signature-request' ? 'info' : 'activity'"
+                  Size="sm"
+                  [Tone]="item.Tone"
+                  [Decorative]="true" />
+              </span>
+              <span mjRowContent class="sm-aqw-row-content">
+                <span class="sm-aqw-row-title">{{ item.Title }}</span>
+                <span class="sm-aqw-row-sub">
+                  {{ item.Subtitle }}@if (item.DueLabel) { &middot; {{ item.DueLabel }} }
+                </span>
+              </span>
+              <span mjRowTrailing class="sm-aqw-row-trailing">
+                <mj-badge [Tone]="item.Tone" Variant="subtle" Size="xs" Pill>
+                  {{ item.StatusLabel }}
+                </mj-badge>
+              </span>
+            </mj-row>
+          }
+        </div>
+      } @else {
+        <mj-card Level="sunken" Padding="md" Gap="none">
+          <mj-row Density="sm" [Interactive]="false">
+            <span mjRowLeading aria-hidden="true">
+              <mj-icon Name="check" Size="sm" Tone="success" [Decorative]="true" />
+            </span>
+            <span mjRowContent class="sm-aqw-muted">
+              @if (EffectiveFilterKind === 'file-request') {
+                No pending file requests in queue.
+              } @else if (EffectiveFilterKind === 'signature-request') {
+                No pending signature requests in queue.
+              } @else {
+                Action queue clear &mdash; no pending file or signature requests.
+              }
+            </span>
+          </mj-row>
+        </mj-card>
+      }
+    </div>
+  </mj-card>
+</mj-surface>
