@@ -27,12 +27,14 @@ export interface PortalSessionAccessRecord {
     readonly ID: string;
     readonly ContactID: string;
     readonly Status: 'Active' | 'Expired' | 'Revoked';
+    readonly ExpiresAt?: Date | string | null;
 }
 
 export interface PortalMagicLinkAccessRecord {
     readonly ID: string;
     readonly PortalSessionID: string;
     readonly Status: 'Pending' | 'Used' | 'Expired';
+    readonly ExpiresAt?: Date | string | null;
 }
 
 export interface EffectiveCallerIdentity {
@@ -71,25 +73,44 @@ export function CanCallerAccessSecureThread(
     return false;
 }
 
-/** Evaluates strict owner-only access on an active PortalSession. */
+function isWallClockExpired(expiresAt: Date | string | null | undefined, now: Date): boolean {
+    if (expiresAt === null || expiresAt === undefined) {
+        return false;
+    }
+    const ts = typeof expiresAt === 'string' ? Date.parse(expiresAt) : expiresAt.getTime();
+    if (Number.isNaN(ts)) {
+        return true;
+    }
+    return ts <= now.getTime();
+}
+
+/** Evaluates strict owner-only access on an active, non-expired PortalSession. */
 export function CanCallerAccessPortalSession(
     session: PortalSessionAccessRecord,
-    caller: EffectiveCallerIdentity
+    caller: EffectiveCallerIdentity,
+    now: Date = new Date()
 ): boolean {
     if (caller.IsAnonymous || session.Status !== 'Active' || !caller.PersonID) {
+        return false;
+    }
+    if (isWallClockExpired(session.ExpiresAt, now)) {
         return false;
     }
     return UUIDsEqual(session.ContactID, caller.PersonID);
 }
 
-/** Evaluates strict owner-only access on a pending PortalMagicLink under an active PortalSession. */
+/** Evaluates strict owner-only access on a pending, non-expired PortalMagicLink under an active, non-expired PortalSession. */
 export function CanCallerAccessPortalMagicLink(
     link: PortalMagicLinkAccessRecord,
     session: PortalSessionAccessRecord,
-    caller: EffectiveCallerIdentity
+    caller: EffectiveCallerIdentity,
+    now: Date = new Date()
 ): boolean {
     if (link.Status !== 'Pending' || !UUIDsEqual(link.PortalSessionID, session.ID)) {
         return false;
     }
-    return CanCallerAccessPortalSession(session, caller);
+    if (isWallClockExpired(link.ExpiresAt, now)) {
+        return false;
+    }
+    return CanCallerAccessPortalSession(session, caller, now);
 }

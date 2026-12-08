@@ -69,28 +69,36 @@ describe('bizapps-secure-messaging — Strict Participant-Only Record Access Iso
         assert.equal(CanCallerAccessSecureThread(deletedThread, { UserID: FILEREQ_STAFF_USER }), false);
     });
 
-    it('isolates PortalSession strictly to Active status and PortalMagicLink strictly to Pending + Active session', () => {
-        const activeSession = { ID: SESSION_1, ContactID: CONTACT_PERSON, Status: 'Active' };
+    it('isolates PortalSession strictly to Active + unexpired and PortalMagicLink strictly to Pending + unexpired under Active session', () => {
+        const now = new Date('2026-12-08T15:00:00Z');
+        const future = '2026-12-08T16:00:00Z';
+        const past = '2026-12-08T14:59:59Z';
+        const activeSession = { ID: SESSION_1, ContactID: CONTACT_PERSON, Status: 'Active', ExpiresAt: future };
+        const wallClockExpiredSession = { ...activeSession, ExpiresAt: past };
         const revokedSession = { ...activeSession, Status: 'Revoked' };
         const expiredSession = { ...activeSession, Status: 'Expired' };
-        const pendingLink = { ID: LINK_1, PortalSessionID: SESSION_1, Status: 'Pending' };
+        const pendingLink = { ID: LINK_1, PortalSessionID: SESSION_1, Status: 'Pending', ExpiresAt: future };
+        const wallClockExpiredLink = { ...pendingLink, ExpiresAt: past };
         const usedLink = { ...pendingLink, Status: 'Used' };
 
         const contactCaller = { UserID: CONTACT_USER, PersonID: CONTACT_PERSON };
         const outsiderCaller = { UserID: OUTSIDER_USER, PersonID: OUTSIDER_PERSON };
 
-        assert.equal(CanCallerAccessPortalSession(activeSession, contactCaller), true);
-        assert.equal(CanCallerAccessPortalSession(activeSession, outsiderCaller), false);
-        assert.equal(CanCallerAccessPortalSession(revokedSession, contactCaller), false);
-        assert.equal(CanCallerAccessPortalSession(expiredSession, contactCaller), false);
+        assert.equal(CanCallerAccessPortalSession(activeSession, contactCaller, now), true);
+        assert.equal(CanCallerAccessPortalSession(wallClockExpiredSession, contactCaller, now), false);
+        assert.equal(CanCallerAccessPortalSession(activeSession, outsiderCaller, now), false);
+        assert.equal(CanCallerAccessPortalSession(revokedSession, contactCaller, now), false);
+        assert.equal(CanCallerAccessPortalSession(expiredSession, contactCaller, now), false);
 
-        assert.equal(CanCallerAccessPortalMagicLink(pendingLink, activeSession, contactCaller), true);
-        assert.equal(CanCallerAccessPortalMagicLink(pendingLink, activeSession, outsiderCaller), false);
-        assert.equal(CanCallerAccessPortalMagicLink(usedLink, activeSession, contactCaller), false);
-        assert.equal(CanCallerAccessPortalMagicLink(pendingLink, revokedSession, contactCaller), false);
+        assert.equal(CanCallerAccessPortalMagicLink(pendingLink, activeSession, contactCaller, now), true);
+        assert.equal(CanCallerAccessPortalMagicLink(wallClockExpiredLink, activeSession, contactCaller, now), false);
+        assert.equal(CanCallerAccessPortalMagicLink(pendingLink, wallClockExpiredSession, contactCaller, now), false);
+        assert.equal(CanCallerAccessPortalMagicLink(pendingLink, activeSession, outsiderCaller, now), false);
+        assert.equal(CanCallerAccessPortalMagicLink(usedLink, activeSession, contactCaller, now), false);
+        assert.equal(CanCallerAccessPortalMagicLink(pendingLink, revokedSession, contactCaller, now), false);
     });
 
-    it('enforces Tier-0, InheritUpHierarchy=false, zero broadcast policies, and dual-DB soft-delete RLS guards in metadata & migrations', () => {
+    it('enforces Tier-0, InheritUpHierarchy=false, zero broadcast policies, wall-clock ExpiresAt, and soft-delete Owner+Team cleanup in metadata & migrations', () => {
         const policies = JSON.parse(
             fs.readFileSync(path.join(REPO_ROOT, 'metadata/entity-access-policies/.entity-access-policies.json'), 'utf8')
         );
@@ -112,6 +120,16 @@ describe('bizapps-secure-messaging — Strict Participant-Only Record Access Iso
         assert.ok(threadFilter.fields.FilterText.includes('[IsDeleted] = 0'));
         assert.ok(JSON.parse(threadFilter.fields.PlatformVariants).FilterText.postgresql.includes('"IsDeleted" = FALSE'));
 
+        const sessionFilter = filters.find((f) => f.fields.Name.includes('Portal Sessions'));
+        assert.ok(sessionFilter);
+        assert.ok(sessionFilter.fields.FilterText.includes('[ExpiresAt] > GETUTCDATE()'));
+        assert.ok(JSON.parse(sessionFilter.fields.PlatformVariants).FilterText.postgresql.includes('"ExpiresAt" > NOW()'));
+
+        const magicLinkFilter = filters.find((f) => f.fields.Name.includes('Portal Magic Links'));
+        assert.ok(magicLinkFilter);
+        assert.ok(magicLinkFilter.fields.FilterText.includes('[ExpiresAt] > GETUTCDATE()'));
+        assert.ok(JSON.parse(magicLinkFilter.fields.PlatformVariants).FilterText.postgresql.includes('"ExpiresAt" > NOW()'));
+
         const ss = fs.readFileSync(
             path.join(REPO_ROOT, 'migrations/V202612081500__v2.2.x__RecordAccess_RLS.sql'),
             'utf8'
@@ -120,6 +138,13 @@ describe('bizapps-secure-messaging — Strict Participant-Only Record Access Iso
             path.join(REPO_ROOT, 'migrations-pg/V202612081500__v2.2.x__RecordAccess_RLS.pg.sql'),
             'utf8'
         );
+        assert.ok(ss.includes('i.[ExpiresAt] AS [ExpiresAt]'));
+        assert.ok(ss.includes('trgPortalMagicLink_ProjectEntityAccessPolicy'));
+        assert.ok(ss.includes("rag.[SourceKind] IN (N'Owner', N'Team')"));
+        assert.ok(pg.includes('i."ExpiresAt" AS "ExpiresAt"'));
+        assert.ok(pg.includes('trgPortalMagicLink_ProjectEntityAccessPolicy_func'));
+        assert.ok(pg.includes('REVOKE ALL ON FUNCTION "${flyway:defaultSchema}"."trgPortalMagicLink_ProjectEntityAccessPolicy_func"() FROM PUBLIC;'));
+        assert.ok(pg.includes(`rag."SourceKind" IN ('Owner', 'Team')`));
         assert.ok(ss.indexOf('INSERT INTO [${mjSchema}].[RecordAccessGrant]') < ss.indexOf("SET [RecordAccessModel] = N'RecordGrant'"));
         assert.ok(pg.indexOf('INSERT INTO "${mjSchema}"."RecordAccessGrant"') < pg.indexOf(`SET "RecordAccessModel" = 'RecordGrant'`));
     });

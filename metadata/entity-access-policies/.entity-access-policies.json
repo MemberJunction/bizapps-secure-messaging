@@ -59,7 +59,7 @@
     "fields": {
       "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_SecureMessaging: Secure Threads",
       "Name": "SecureThreads: Message Sender Participant",
-      "Description": "TeamJoin projecting participating message authors (PersonID) as strict Tier-0 participants on their SecureThread.",
+      "Description": "TeamJoin projecting participating message authors (PersonID) as strict Tier-0 participants on their active (non-deleted) SecureThread.",
       "PolicyKind": "TeamJoin",
       "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_SecureMessaging: Secure Messages",
       "TargetRecordField": "ThreadID",
@@ -87,7 +87,7 @@
     "fields": {
       "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_SecureMessaging: Secure Threads",
       "Name": "SecureThreads: FileRequest Staff Participant",
-      "Description": "TeamJoin projecting staff users who issued a FileRequest as strict Tier-0 participants on their SecureThread.",
+      "Description": "TeamJoin projecting staff users who issued a FileRequest as strict Tier-0 participants on their active (non-deleted) SecureThread.",
       "PolicyKind": "TeamJoin",
       "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_SecureMessaging: File Requests",
       "TargetRecordField": "ThreadID",
@@ -255,7 +255,7 @@
     "fields": {
       "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_SecureMessaging: Portal Sessions",
       "Name": "PortalSessions: Active Contact Owner",
-      "Description": "Strict Tier-0 grant for the owning ContactID while Status = Active; Expired/Revoked sessions immediately lose grants.",
+      "Description": "Strict Tier-0 grant for the owning ContactID while Status = Active with wall-clock ExpiresAt propagated into RecordAccessGrant.ExpiresAt; Expired/Revoked sessions immediately lose grants.",
       "PolicyKind": "Owner",
       "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_SecureMessaging: Portal Sessions",
       "TargetRecordField": "ID",
