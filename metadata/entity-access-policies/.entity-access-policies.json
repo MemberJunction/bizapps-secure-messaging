@@ -1,0 +1,310 @@
+[
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_SecureMessaging: Secure Threads",
+      "Name": "SecureThreads: Creator User Participant",
+      "Description": "Strict participant-only Tier-0 grant for the staff creator of an active (non-deleted) SecureThread; zero reporting-chain leak.",
+      "PolicyKind": "Owner",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_SecureMessaging: Secure Threads",
+      "TargetRecordField": "ID",
+      "PrincipalSourceType": "User",
+      "PrincipalIDField": "CreatedByUserID",
+      "VisibilityField": null,
+      "VisibilityTierMapJSON": null,
+      "DefaultMaxVisibilityTier": 0,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": true,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "ParentEntityField": null,
+      "ConditionRulesJSON": "[{\"Field\":\"IsDeleted\",\"Op\":\"=\",\"Values\":[false]}]",
+      "IsActive": true,
+      "Sequence": 10
+    },
+    "primaryKey": {
+      "ID": "4870D9C4-878A-49CD-BA76-456B9581784D"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_SecureMessaging: Secure Threads",
+      "Name": "SecureThreads: Contact Person Participant",
+      "Description": "Strict participant-only Tier-0 grant for the external ContactID (Person) of an active (non-deleted) SecureThread.",
+      "PolicyKind": "Owner",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_SecureMessaging: Secure Threads",
+      "TargetRecordField": "ID",
+      "PrincipalSourceType": "Person",
+      "PrincipalIDField": "ContactID",
+      "VisibilityField": null,
+      "VisibilityTierMapJSON": null,
+      "DefaultMaxVisibilityTier": 0,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": true,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "ParentEntityField": null,
+      "ConditionRulesJSON": "[{\"Field\":\"IsDeleted\",\"Op\":\"=\",\"Values\":[false]}]",
+      "IsActive": true,
+      "Sequence": 20
+    },
+    "primaryKey": {
+      "ID": "64C88183-47B0-454F-82B6-46F0D24D5CD9"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_SecureMessaging: Secure Threads",
+      "Name": "SecureThreads: Message Sender Participant",
+      "Description": "TeamJoin projecting participating message authors (PersonID) as strict Tier-0 participants on their active (non-deleted) SecureThread.",
+      "PolicyKind": "TeamJoin",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_SecureMessaging: Secure Messages",
+      "TargetRecordField": "ThreadID",
+      "PrincipalSourceType": "Person",
+      "PrincipalIDField": "PersonID",
+      "VisibilityField": null,
+      "VisibilityTierMapJSON": null,
+      "DefaultMaxVisibilityTier": 0,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": true,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "ParentEntityField": null,
+      "ConditionRulesJSON": null,
+      "IsActive": true,
+      "Sequence": 30
+    },
+    "primaryKey": {
+      "ID": "DC8713B0-DE44-470E-8FF3-55F7209089DE"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_SecureMessaging: Secure Threads",
+      "Name": "SecureThreads: FileRequest Staff Participant",
+      "Description": "TeamJoin projecting staff users who issued a FileRequest as strict Tier-0 participants on their active (non-deleted) SecureThread.",
+      "PolicyKind": "TeamJoin",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_SecureMessaging: File Requests",
+      "TargetRecordField": "ThreadID",
+      "PrincipalSourceType": "User",
+      "PrincipalIDField": "RequestedByUserID",
+      "VisibilityField": null,
+      "VisibilityTierMapJSON": null,
+      "DefaultMaxVisibilityTier": 0,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": true,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "ParentEntityField": null,
+      "ConditionRulesJSON": null,
+      "IsActive": true,
+      "Sequence": 40
+    },
+    "primaryKey": {
+      "ID": "91073DFC-90B9-435E-9D53-A7CB9AF059B1"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_SecureMessaging: Secure Messages",
+      "Name": "SecureMessages: Parent Thread Inherit",
+      "Description": "Strictly inherits participant access from the enclosing SecureThread via ThreadID.",
+      "PolicyKind": "ParentInherit",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_SecureMessaging: Secure Threads",
+      "TargetRecordField": "ID",
+      "PrincipalSourceType": null,
+      "PrincipalIDField": null,
+      "VisibilityField": null,
+      "VisibilityTierMapJSON": null,
+      "DefaultMaxVisibilityTier": 0,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": true,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "ParentEntityField": "ThreadID",
+      "ConditionRulesJSON": null,
+      "IsActive": true,
+      "Sequence": 10
+    },
+    "primaryKey": {
+      "ID": "F54E1E82-3652-4119-A2E6-5297EC01CEDA"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_SecureMessaging: Secure Messages",
+      "Name": "SecureMessages: Author Person",
+      "Description": "Strict participant-only Tier-0 grant for the message author (PersonID).",
+      "PolicyKind": "Owner",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_SecureMessaging: Secure Messages",
+      "TargetRecordField": "ID",
+      "PrincipalSourceType": "Person",
+      "PrincipalIDField": "PersonID",
+      "VisibilityField": null,
+      "VisibilityTierMapJSON": null,
+      "DefaultMaxVisibilityTier": 0,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": true,
+      "CanRead": true,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "CanShare": false,
+      "ParentEntityField": null,
+      "ConditionRulesJSON": null,
+      "IsActive": true,
+      "Sequence": 20
+    },
+    "primaryKey": {
+      "ID": "09436210-878B-4F45-9416-92D901E6E6F0"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_SecureMessaging: Message Files",
+      "Name": "MessageFiles: Parent Thread Inherit",
+      "Description": "Strictly inherits participant access from the enclosing SecureThread via ThreadID.",
+      "PolicyKind": "ParentInherit",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_SecureMessaging: Secure Threads",
+      "TargetRecordField": "ID",
+      "PrincipalSourceType": null,
+      "PrincipalIDField": null,
+      "VisibilityField": null,
+      "VisibilityTierMapJSON": null,
+      "DefaultMaxVisibilityTier": 0,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": false,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "ParentEntityField": "ThreadID",
+      "ConditionRulesJSON": null,
+      "IsActive": true,
+      "Sequence": 10
+    },
+    "primaryKey": {
+      "ID": "FDE96170-DAAF-453D-ABBF-7A8921CEC3B8"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_SecureMessaging: File Requests",
+      "Name": "FileRequests: Parent Thread Inherit",
+      "Description": "Strictly inherits participant access from the enclosing SecureThread via ThreadID.",
+      "PolicyKind": "ParentInherit",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_SecureMessaging: Secure Threads",
+      "TargetRecordField": "ID",
+      "PrincipalSourceType": null,
+      "PrincipalIDField": null,
+      "VisibilityField": null,
+      "VisibilityTierMapJSON": null,
+      "DefaultMaxVisibilityTier": 0,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": true,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "ParentEntityField": "ThreadID",
+      "ConditionRulesJSON": null,
+      "IsActive": true,
+      "Sequence": 10
+    },
+    "primaryKey": {
+      "ID": "DDE9247D-ABDC-4972-B801-D229B885BE9B"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_SecureMessaging: File Requests",
+      "Name": "FileRequests: Requester User",
+      "Description": "Strict participant-only Tier-0 grant for the requesting staff user.",
+      "PolicyKind": "Owner",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_SecureMessaging: File Requests",
+      "TargetRecordField": "ID",
+      "PrincipalSourceType": "User",
+      "PrincipalIDField": "RequestedByUserID",
+      "VisibilityField": null,
+      "VisibilityTierMapJSON": null,
+      "DefaultMaxVisibilityTier": 0,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": true,
+      "CanRead": true,
+      "CanUpdate": true,
+      "CanDelete": false,
+      "CanShare": false,
+      "ParentEntityField": null,
+      "ConditionRulesJSON": null,
+      "IsActive": true,
+      "Sequence": 20
+    },
+    "primaryKey": {
+      "ID": "CC7B0A3B-9E6D-40CE-BB6B-575300B95037"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_SecureMessaging: Portal Sessions",
+      "Name": "PortalSessions: Active Contact Owner",
+      "Description": "Strict Tier-0 grant for the owning ContactID while Status = Active with wall-clock ExpiresAt propagated into RecordAccessGrant.ExpiresAt; Expired/Revoked sessions immediately lose grants.",
+      "PolicyKind": "Owner",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_SecureMessaging: Portal Sessions",
+      "TargetRecordField": "ID",
+      "PrincipalSourceType": "Person",
+      "PrincipalIDField": "ContactID",
+      "VisibilityField": null,
+      "VisibilityTierMapJSON": null,
+      "DefaultMaxVisibilityTier": 0,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": false,
+      "CanRead": true,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "CanShare": false,
+      "ParentEntityField": null,
+      "ConditionRulesJSON": "[{\"Field\":\"Status\",\"Op\":\"=\",\"Values\":[\"Active\"]}]",
+      "IsActive": true,
+      "Sequence": 10
+    },
+    "primaryKey": {
+      "ID": "B259C46C-72EC-4230-AD97-EFED018D6937"
+    }
+  },
+  {
+    "fields": {
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_SecureMessaging: Portal Magic Links",
+      "Name": "PortalMagicLinks: Active Session Inherit",
+      "Description": "Inherits strict owner isolation from the parent PortalSession while Status = Pending.",
+      "PolicyKind": "ParentInherit",
+      "SourceEntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_SecureMessaging: Portal Sessions",
+      "TargetRecordField": "ID",
+      "PrincipalSourceType": null,
+      "PrincipalIDField": null,
+      "VisibilityField": null,
+      "VisibilityTierMapJSON": null,
+      "DefaultMaxVisibilityTier": 0,
+      "InheritUpHierarchy": false,
+      "PropagatesToLinked": false,
+      "CanRead": true,
+      "CanUpdate": false,
+      "CanDelete": false,
+      "CanShare": false,
+      "ParentEntityField": "PortalSessionID",
+      "ConditionRulesJSON": "[{\"Field\":\"Status\",\"Op\":\"=\",\"Values\":[\"Pending\"]}]",
+      "IsActive": true,
+      "Sequence": 10
+    },
+    "primaryKey": {
+      "ID": "B4644324-16C3-4281-8697-5D7B8F1D4BD7"
+    }
+  }
+]
