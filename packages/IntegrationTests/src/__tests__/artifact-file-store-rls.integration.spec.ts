@@ -1,5 +1,4 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -26,18 +25,16 @@ import {
     getThreadAttachments,
 } from '../../../Server/dist/handlers/attachments.js';
 
-interface UserCacheStatic {
-    Instance: {
-        GetSystemUser: () => UserInfo;
-    };
-}
+const serverSystemUserRef = vi.hoisted((): { current: UserInfo | null } => ({ current: null }));
 
-function loadServerUserCache(): UserCacheStatic {
-    const serverPkgPath = resolve(dirname(fileURLToPath(import.meta.url)), '../../../Server/package.json');
-    const req = createRequire(serverPkgPath);
-    const mod = req('@memberjunction/sqlserver-dataprovider') as { UserCache: UserCacheStatic };
-    return mod.UserCache;
-}
+vi.mock('@memberjunction/server', () => ({
+    getSystemUser: async (): Promise<UserInfo> => {
+        if (!serverSystemUserRef.current) {
+            throw new Error('Test serverSystemUserRef.current was not initialized');
+        }
+        return serverSystemUserRef.current;
+    },
+}));
 import {
     E_ARTIFACT,
     E_ARTIFACT_TYPE,
@@ -750,10 +747,8 @@ describe('Adversarial Cross-Tenant RLS & Portal Boundary Isolation', () => {
         const ids = harness.seedPrebuiltWorld();
         const restore = wireGlobalRunViewToHarness(harness);
         const origProvider = Metadata.Provider;
-        const UserCache = loadServerUserCache();
-        const origGetSystemUser = UserCache.Instance.GetSystemUser;
 
-        UserCache.Instance.GetSystemUser = () => harness.systemUser;
+        serverSystemUserRef.current = harness.systemUser;
         Metadata.Provider = harness.createProvider();
 
         try {
@@ -813,7 +808,7 @@ describe('Adversarial Cross-Tenant RLS & Portal Boundary Isolation', () => {
             expect(payload.attachments.some((a) => a.artifactId === ids.artifactIds.northstarMsaDoc)).toBe(true);
             expect(payload.attachments.some((a) => a.artifactId === '')).toBe(true);
         } finally {
-            UserCache.Instance.GetSystemUser = origGetSystemUser;
+            serverSystemUserRef.current = null;
             Metadata.Provider = origProvider;
             restore();
         }
