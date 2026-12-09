@@ -1,5 +1,13 @@
 # @mj-biz-apps/secure-messaging-core
 
+## 2.2.0
+
+### Patch Changes
+
+- Updated dependencies [2145848]
+- Updated dependencies [af18fa5]
+  - @mj-biz-apps/secure-messaging-entities@2.2.0
+
 ## 2.1.0
 
 ### Minor Changes
