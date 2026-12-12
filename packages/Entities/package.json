@@ -1,7 +1,7 @@
 {
   "name": "@mj-biz-apps/secure-messaging-entities",
   "type": "module",
-  "version": "2.2.0",
+  "version": "7.0.0",
   "description": "MJ Secure Messaging Entity Subclasses",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -12,11 +12,14 @@
     "/dist"
   ],
   "scripts": {
-    "build": "tsc && tsc-alias -f"
+    "build": "tsc && tsc-alias -f",
+    "test": "node --test src/__tests__/*.test.mjs"
   },
   "author": "MemberJunction.com",
   "license": "MIT",
   "devDependencies": {
+    "@memberjunction/core": "6.3.0-edge.4",
+    "@memberjunction/global": "6.3.0-edge.4",
     "tsc-alias": "^1.8.16",
     "typescript": "^5.9.3"
   },
@@ -24,8 +27,8 @@
     "zod": "^3.25.28"
   },
   "peerDependencies": {
-    "@memberjunction/core": ">=6.1.2 <6.2.0",
-    "@memberjunction/global": ">=6.1.2 <6.2.0"
+    "@memberjunction/core": ">=6.3.0-edge.4 <6.4.0",
+    "@memberjunction/global": ">=6.3.0-edge.4 <6.4.0"
   },
   "repository": {
     "type": "git",

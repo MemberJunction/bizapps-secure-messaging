@@ -1,11 +1,15 @@
-import { Component, OnInit, OnChanges, SimpleChanges, Input, Output, EventEmitter, Optional, ChangeDetectorRef } from '@angular/core';
-import { Metadata, RunView } from '@memberjunction/core';
+import { Component, OnInit, OnChanges, SimpleChanges, Inject, Input, Output, EventEmitter, Optional, ChangeDetectorRef } from '@angular/core';
+import { IMetadataProvider, Metadata, RunView } from '@memberjunction/core';
 import { MJUserEntity } from '@memberjunction/core-entities';
 import { MJAuthBase } from '@memberjunction/ng-auth-services';
 import { GraphQLDataProvider, GraphQLFileStorageClient, GraphQLActionClient } from '@memberjunction/graphql-dataprovider';
 import { ActionResult, ActionParam } from '@memberjunction/actions-base';
-import { mjBizAppsCommonPersonEntity } from '@mj-biz-apps/common-entities';
-import { mjBizAppsSecureMessagingSecureMessageEntity, mjBizAppsSecureMessagingSecureThreadEntity } from '@mj-biz-apps/secure-messaging-entities';
+import {
+  CachedSecureMessageRow,
+  mjBizAppsSecureMessagingSecureMessageEntity,
+  mjBizAppsSecureMessagingSecureThreadEntity,
+  SecureMessagingEngineBase,
+} from '@mj-biz-apps/secure-messaging-entities';
 import { ContactSelection } from './secure-messaging.contracts';
 
 /* ─── Interfaces ─── */
@@ -22,12 +26,70 @@ interface StatusBadge {
   label: string;
 }
 
-interface MessageAttachment {
+export interface MessageAttachment {
   id: string;
+  artifactId?: string | null;
+  fileId?: string | null;
   filename: string;
   contentType: string;
   size: number;
 }
+
+declare global {
+  interface Window {
+    __SECURE_MESSAGING_PORTAL_URL__?: string;
+  }
+}
+
+interface ThreadStatusRow {
+  ID: string;
+  Status: mjBizAppsSecureMessagingSecureThreadEntity['Status'];
+  IsDeleted: boolean;
+}
+
+interface FileRequestThreadRow {
+  ThreadID: string;
+}
+
+interface FileRecordRow {
+  ID: string;
+  Name: string;
+  ProviderID: string;
+  ProviderKey: string | null;
+}
+
+interface MessageFileLookupRow {
+  ID: string;
+  FileID: string | null;
+}
+
+interface PersonNameRow {
+  ID: string;
+  DisplayName: string | null;
+  FirstName: string | null;
+  LastName: string | null;
+  Email: string | null;
+}
+
+const PERSON_IN_CLAUSE_CHUNK_SIZE = 200;
+
+const SECURE_MESSAGE_LIST_FIELDS: string[] = [
+  'ID',
+  'ThreadID',
+  'PortalSessionID',
+  'PersonID',
+  'Direction',
+  'Sender',
+  'Recipient',
+  'Subject',
+  'Content',
+  'IsSecure',
+  'Status',
+  'ReceivedAt',
+  'IsStarred',
+  'IsImported',
+  'SourceChannel',
+];
 
 interface SecureMessageItem {
   id: string;
@@ -63,17 +125,18 @@ interface WorkspaceNavItem {
   standalone: false,
   selector: 'mj-secure-messaging-executive',
   template: `
+<mj-surface class="sm-exec-surface" Level="bare" [Frameless]="true" Padding="none">
 <div class="sm-layout" [class.sidebar-collapsed]="isSidebarCollapsed">
 
   <!-- LEFT SIDEBAR -->
   <aside class="sm-sidebar">
     <div class="sidebar-header">
       <div class="sidebar-brand">
-        <i class="fa-solid fa-shield-halved"></i>
+        <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
         <span class="brand-text">Secure Messages</span>
       </div>
-      <button class="sidebar-toggle" (click)="toggleSidebar()" title="Toggle sidebar">
-        <i class="fa-solid" [class.fa-chevron-left]="!isSidebarCollapsed" [class.fa-chevron-right]="isSidebarCollapsed"></i>
+      <button class="sidebar-toggle" type="button" (click)="toggleSidebar()" title="Toggle sidebar" aria-label="Toggle sidebar">
+        <i class="fa-solid" [class.fa-chevron-left]="!isSidebarCollapsed" [class.fa-chevron-right]="isSidebarCollapsed" aria-hidden="true"></i>
       </button>
     </div>
 
@@ -81,7 +144,7 @@ interface WorkspaceNavItem {
       @if (avatarUrl) {
         <img class="profile-avatar profile-avatar-img" [src]="avatarUrl" [alt]="userName" />
       } @else if (avatarIconClass) {
-        <div class="profile-avatar"><i [class]="avatarIconClass"></i></div>
+        <div class="profile-avatar"><i [class]="avatarIconClass" aria-hidden="true"></i></div>
       } @else {
         <div class="profile-avatar">{{ userInitials }}</div>
       }
@@ -91,8 +154,8 @@ interface WorkspaceNavItem {
       </div>
     </div>
 
-    <button class="compose-btn" (click)="onCompose()">
-      <i class="fa-solid fa-pen-to-square"></i>
+    <button class="compose-btn" type="button" (click)="onCompose()">
+      <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
       <span>Compose</span>
     </button>
 
@@ -100,13 +163,15 @@ interface WorkspaceNavItem {
       <div class="sidebar-section-label">Messages</div>
       <nav class="sidebar-nav">
         @for (item of primaryNavItems; track item.id) {
-          <div class="sidebar-item" [class.active]="activeNav === item.id" (click)="selectNav(item.id)">
-            <i [class]="item.icon"></i>
-            <span>{{ item.label }}</span>
+          <mj-row class="sidebar-item" Density="sm" [Interactive]="true" [Selected]="activeNav === item.id" (AfterSelect)="selectNav(item.id)">
+            <span mjRowLeading class="sidebar-item-icon" aria-hidden="true"><i [class]="item.icon"></i></span>
+            <span mjRowContent class="sidebar-item-label">{{ item.label }}</span>
             @if (item.count) {
-              <div class="badge">{{ item.count }}</div>
+              <span mjRowTrailing class="sidebar-item-badge-wrap">
+                <mj-badge class="sidebar-count-badge" Tone="info" Variant="solid" Size="xs" Pill>{{ item.count }}</mj-badge>
+              </span>
             }
-          </div>
+          </mj-row>
         }
       </nav>
     </div>
@@ -115,13 +180,15 @@ interface WorkspaceNavItem {
       <div class="sidebar-section-label">Categories</div>
       <nav class="sidebar-nav">
         @for (item of categoryNavItems; track item.id) {
-          <div class="sidebar-item" [class.active]="activeNav === item.id" (click)="selectNav(item.id)">
-            <i [class]="item.icon"></i>
-            <span>{{ item.label }}</span>
+          <mj-row class="sidebar-item" Density="sm" [Interactive]="true" [Selected]="activeNav === item.id" (AfterSelect)="selectNav(item.id)">
+            <span mjRowLeading class="sidebar-item-icon" aria-hidden="true"><i [class]="item.icon"></i></span>
+            <span mjRowContent class="sidebar-item-label">{{ item.label }}</span>
             @if (item.count) {
-              <div class="badge">{{ item.count }}</div>
+              <span mjRowTrailing class="sidebar-item-badge-wrap">
+                <mj-badge class="sidebar-count-badge" Tone="info" Variant="solid" Size="xs" Pill>{{ item.count }}</mj-badge>
+              </span>
             }
-          </div>
+          </mj-row>
         }
       </nav>
     </div>
@@ -130,16 +197,18 @@ interface WorkspaceNavItem {
       <div class="sidebar-section">
         <div class="sidebar-section-label">Workspaces</div>
         <nav class="sidebar-nav">
-          <div class="sidebar-item" [class.active]="activeWorkspace === null" (click)="selectWorkspace(null)">
-            <i class="fa-solid fa-users"></i>
-            <span>All contacts</span>
-          </div>
+          <mj-row class="sidebar-item" Density="sm" [Interactive]="true" [Selected]="activeWorkspace === null" (AfterSelect)="selectWorkspace(null)">
+            <span mjRowLeading class="sidebar-item-icon" aria-hidden="true"><i class="fa-solid fa-users"></i></span>
+            <span mjRowContent class="sidebar-item-label">All contacts</span>
+          </mj-row>
           @for (ws of workspaceNavItems; track ws.key) {
-            <div class="sidebar-item" [class.active]="activeWorkspace === ws.key" (click)="selectWorkspace(ws.key)">
-              <i class="fa-solid fa-user"></i>
-              <span>{{ ws.label }}</span>
-              <div class="badge">{{ ws.count }}</div>
-            </div>
+            <mj-row class="sidebar-item" Density="sm" [Interactive]="true" [Selected]="activeWorkspace === ws.key" (AfterSelect)="selectWorkspace(ws.key)">
+              <span mjRowLeading class="sidebar-item-icon" aria-hidden="true"><i class="fa-solid fa-user"></i></span>
+              <span mjRowContent class="sidebar-item-label">{{ ws.label }}</span>
+              <span mjRowTrailing class="sidebar-item-badge-wrap">
+                <mj-badge class="sidebar-count-badge" Tone="neutral" Variant="subtle" Size="xs" Pill>{{ ws.count }}</mj-badge>
+              </span>
+            </mj-row>
           }
         </nav>
       </div>
@@ -148,7 +217,7 @@ interface WorkspaceNavItem {
     <div class="sidebar-spacer"></div>
 
     <div class="sidebar-footer">
-      <i class="fa-solid fa-lock"></i>
+      <i class="fa-solid fa-lock" aria-hidden="true"></i>
       <span>End-to-end encrypted</span>
     </div>
   </aside>
@@ -156,8 +225,49 @@ interface WorkspaceNavItem {
   <!-- MIDDLE: MESSAGE LIST -->
   <div class="sm-message-list">
     <div class="list-header">
+      <mj-surface class="exec-kpi-surface" Level="bare" [Frameless]="true" Padding="none" aria-label="Inbox summary metrics">
+        <div class="exec-kpi-grid">
+          <mj-stat-tile
+            class="exec-kpi-tile"
+            Label="Unread"
+            [Value]="unreadCount"
+            IconName="activity"
+            IconTone="info"
+            Size="xs"
+            Level="elevated"
+            Elevation="sm"
+            [Interactive]="true"
+            [Selected]="activeNav === 'inbox'"
+            (AfterActivate)="selectNav('inbox')" />
+          <mj-stat-tile
+            class="exec-kpi-tile"
+            Label="Review"
+            [Value]="escalatedCount"
+            IconName="alert-triangle"
+            [IconTone]="escalatedCount > 0 ? 'warning' : 'neutral'"
+            [Tone]="escalatedCount > 0 ? 'warning' : 'neutral'"
+            Size="xs"
+            Level="elevated"
+            Elevation="sm"
+            [Interactive]="true"
+            [Selected]="activeNav === 'escalated'"
+            (AfterActivate)="selectNav('escalated')" />
+          <mj-stat-tile
+            class="exec-kpi-tile"
+            Label="Files"
+            [Value]="documentCount"
+            IconName="check"
+            IconTone="success"
+            Size="xs"
+            Level="elevated"
+            Elevation="sm"
+            [Interactive]="true"
+            [Selected]="activeNav === 'documents'"
+            (AfterActivate)="selectNav('documents')" />
+        </div>
+      </mj-surface>
       <div class="search-box">
-        <i class="fa-solid fa-magnifying-glass"></i>
+        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
         <input
           type="text"
           placeholder="Search messages..."
@@ -165,62 +275,65 @@ interface WorkspaceNavItem {
           (input)="onSearch()"
         >
         @if (searchQuery) {
-          <button class="search-clear" (click)="clearSearch()">
-            <i class="fa-solid fa-xmark"></i>
+          <button class="search-clear" type="button" (click)="clearSearch()" aria-label="Clear search">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
           </button>
         }
       </div>
       <div class="list-sort">
         <span>Sort:</span>
-        <button class="sort-option" [class.active]="sortMode === 'date'" (click)="toggleSort('date')">Date</button>
+        <button class="sort-option" type="button" [class.active]="sortMode === 'date'" (click)="toggleSort('date')">Date</button>
         <span class="sort-sep">&middot;</span>
-        <button class="sort-option" [class.active]="sortMode === 'sender'" (click)="toggleSort('sender')">Sender</button>
+        <button class="sort-option" type="button" [class.active]="sortMode === 'sender'" (click)="toggleSort('sender')">Sender</button>
         <span class="sort-sep">&middot;</span>
-        <button class="sort-option" [class.active]="sortMode === 'status'" (click)="toggleSort('status')">Status</button>
+        <button class="sort-option" type="button" [class.active]="sortMode === 'status'" (click)="toggleSort('status')">Status</button>
       </div>
     </div>
 
     <div class="list-body">
       @for (msg of filteredMessages; track msg.id) {
-        <div
+        <mj-row
           class="msg-item"
           [class.unread]="!msg.isRead"
-          [class.active]="selectedMessage?.id === msg.id"
-          (click)="selectMessage(msg)"
+          Density="md"
+          [Interactive]="true"
+          [Selected]="selectedMessage?.id === msg.id"
+          (AfterSelect)="selectMessage(msg)"
         >
-          <div class="msg-row-top">
-            <div class="msg-sender">{{ msg.senderName }}</div>
-            <div class="msg-time">{{ formatTime(msg.receivedAt) }}</div>
-          </div>
-          <div class="msg-preview">{{ msg.preview }}</div>
-          <div class="msg-meta">
-            @if (msg.statusBadge) {
-              <span class="status-badge" [ngClass]="'status-' + msg.statusBadge.type">
-                {{ msg.statusBadge.label }}
-              </span>
-            }
-            @if (msg.replyCount) {
-              <span class="msg-indicator"><i class="fa-solid fa-comment"></i> {{ msg.replyCount }}</span>
-            }
-            @if (msg.attachmentCount > 0) {
-              <span class="msg-indicator"><i class="fa-solid fa-paperclip"></i></span>
-            }
-            <div class="msg-indicators">
-              <i
-                class="msg-star fa-star"
-                [class.fa-solid]="msg.isStarred"
-                [class.fa-regular]="!msg.isStarred"
-                [class.starred]="msg.isStarred"
-                (click)="toggleStar(msg, $event)"
-              ></i>
+          <span mjRowContent class="msg-row-body">
+            <div class="msg-row-top">
+              <div class="msg-sender">{{ msg.senderName }}</div>
+              <div class="msg-time">{{ formatTime(msg.receivedAt) }}</div>
             </div>
-          </div>
-        </div>
+            <div class="msg-preview">{{ msg.preview }}</div>
+            <div class="msg-meta">
+              @if (msg.statusBadge) {
+                <mj-badge [Tone]="statusBadgeTone(msg.statusBadge.type)" Variant="subtle" Size="xs" Pill>
+                  {{ msg.statusBadge.label }}
+                </mj-badge>
+              }
+              @if (msg.replyCount) {
+                <span class="msg-indicator"><i class="fa-solid fa-comment" aria-hidden="true"></i> {{ msg.replyCount }}</span>
+              }
+              @if (msg.attachmentCount > 0) {
+                <span class="msg-indicator"><i class="fa-solid fa-paperclip" aria-hidden="true"></i></span>
+              }
+            </div>
+          </span>
+          <span mjRowTrailing class="msg-indicators">
+            <i
+              class="msg-star fa-solid fa-star"
+              [class.starred]="msg.isStarred"
+              (click)="toggleStar(msg, $event)"
+              aria-hidden="true"
+            ></i>
+          </span>
+        </mj-row>
       }
 
       @if (filteredMessages.length === 0 && !isLoading) {
         <div class="empty-state">
-          <i class="fa-solid fa-inbox"></i>
+          <mj-icon Name="info" Size="lg" Tone="neutral" [Decorative]="true" />
           <p>No messages found</p>
         </div>
       }
@@ -238,28 +351,28 @@ interface WorkspaceNavItem {
             <div class="detail-from">
               &lt;{{ selectedMessage.senderEmail }}&gt;
               @if (selectedMessage.statusBadge) {
-                <span class="status-badge" [ngClass]="'status-' + selectedMessage.statusBadge.type">
+                <mj-badge [Tone]="statusBadgeTone(selectedMessage.statusBadge.type)" Variant="subtle" Size="xs" Pill>
                   {{ selectedMessage.statusBadge.label }}
-                </span>
+                </mj-badge>
               }
             </div>
             <div class="detail-date">{{ formatDetailDate(selectedMessage.receivedAt) }}</div>
           </div>
           <div class="detail-actions">
-            <button class="detail-action-btn" title="Request files" (click)="openRequestFiles()">
-              <i class="fa-solid fa-folder-plus"></i>
+            <button class="detail-action-btn" type="button" title="Request files" aria-label="Request files" (click)="openRequestFiles()">
+              <i class="fa-solid fa-folder-plus" aria-hidden="true"></i>
             </button>
-            <button class="detail-action-btn" title="Send for signature" (click)="openSendForSignature()">
-              <i class="fa-solid fa-file-signature"></i>
+            <button class="detail-action-btn" type="button" title="Send for signature" aria-label="Send for signature" (click)="openSendForSignature()">
+              <i class="fa-solid fa-file-signature" aria-hidden="true"></i>
             </button>
-            <button class="detail-action-btn" [title]="isSelectedArchived ? 'Unarchive' : 'Archive'" (click)="onArchive()">
-              <i class="fa-solid" [class.fa-box-archive]="!isSelectedArchived" [class.fa-box-open]="isSelectedArchived"></i>
+            <button class="detail-action-btn" type="button" [title]="isSelectedArchived ? 'Unarchive' : 'Archive'" [attr.aria-label]="isSelectedArchived ? 'Unarchive' : 'Archive'" (click)="onArchive()">
+              <i class="fa-solid" [class.fa-box-archive]="!isSelectedArchived" [class.fa-box-open]="isSelectedArchived" aria-hidden="true"></i>
             </button>
-            <button class="detail-action-btn" [title]="isSelectedDeleted ? 'Restore' : 'Delete'" (click)="onDelete()">
-              <i class="fa-solid" [class.fa-trash]="!isSelectedDeleted" [class.fa-trash-arrow-up]="isSelectedDeleted"></i>
+            <button class="detail-action-btn" type="button" [title]="isSelectedDeleted ? 'Restore' : 'Delete'" [attr.aria-label]="isSelectedDeleted ? 'Restore' : 'Delete'" (click)="onDelete()">
+              <i class="fa-solid" [class.fa-trash]="!isSelectedDeleted" [class.fa-trash-arrow-up]="isSelectedDeleted" aria-hidden="true"></i>
             </button>
-            <button class="detail-action-btn" title="Star" (click)="toggleStar(selectedMessage, $event)">
-              <i [class.fa-solid]="selectedMessage.isStarred" [class.fa-regular]="!selectedMessage.isStarred" class="fa-star"></i>
+            <button class="detail-action-btn" type="button" title="Star" aria-label="Star" (click)="toggleStar(selectedMessage, $event)">
+              <i class="fa-solid fa-star" [class.starred]="selectedMessage.isStarred" aria-hidden="true"></i>
             </button>
           </div>
         </div>
@@ -267,7 +380,7 @@ interface WorkspaceNavItem {
 
       @if (selectedMessage.isSecure) {
         <div class="security-bar">
-          <i class="fa-solid fa-shield-check"></i>
+          <mj-icon Name="check" Size="sm" Tone="success" [Decorative]="true" />
           <span>This message is end-to-end encrypted</span>
         </div>
       }
@@ -277,6 +390,7 @@ interface WorkspaceNavItem {
           [mode]="actionPanel"
           [threadId]="selectedMessage.threadId"
           [contactEmail]="selectedMessage.senderEmail"
+          [Provider]="Provider"
           (done)="closeActionPanel()"
           (cancel)="closeActionPanel()">
         </mj-secure-messaging-action-panel>
@@ -295,30 +409,74 @@ interface WorkspaceNavItem {
         }
 
         @if (selectedMessage.attachments.length > 0) {
-          <div class="attachments-section">
-            <div class="attachments-header">
-              <i class="fa-solid fa-paperclip"></i>
-              {{ selectedMessage.attachments.length }} attachment{{ selectedMessage.attachments.length > 1 ? 's' : '' }}
+          <mj-card class="attachments-section" Level="elevated" Elevation="sm" Padding="none" Gap="none">
+            <div mjCardHeader class="attachments-header">
+              <i class="fa-solid fa-paperclip" aria-hidden="true"></i>
+              <span>{{ selectedMessage.attachments.length }} attachment{{ selectedMessage.attachments.length > 1 ? 's' : '' }}</span>
             </div>
+            <div mjCardBody class="attachments-list">
             @for (att of selectedMessage.attachments; track att.id) {
-              <div class="attachment-item">
-                <i [class]="getFileIcon(att.contentType)"></i>
-                <div class="attachment-info">
-                  <div class="attachment-name">{{ att.filename }}</div>
-                  <div class="attachment-size">{{ formatFileSize(att.size) }}</div>
-                </div>
-                <button class="attachment-download" title="Download" (click)="downloadAttachment(att)">
-                  <i class="fa-solid fa-download"></i>
-                </button>
-              </div>
+              <mj-row
+                class="attachment-item"
+                [class.attachment-item--artifact]="!!att.artifactId"
+                Density="md"
+                [Interactive]="false"
+                role="button"
+                tabindex="0"
+                [title]="att.artifactId ? 'Preview MJ Doc: ' + att.filename : 'Download ' + att.filename"
+                (click)="openAttachment(att, $event)"
+                (keydown.enter)="openAttachment(att, $event)"
+                (keydown.space)="$event.preventDefault(); openAttachment(att, $event)"
+              >
+                <span mjRowLeading class="attachment-leading" aria-hidden="true">
+                  <i [class]="getFileIcon(att.contentType)"></i>
+                </span>
+                <span mjRowContent class="attachment-info">
+                  <div class="attachment-name-row">
+                    <span class="attachment-name">{{ att.filename }}</span>
+                    @if (att.artifactId) {
+                      <mj-badge Tone="info" Variant="subtle" Size="xs" Pill>MJ Doc</mj-badge>
+                    }
+                  </div>
+                  <div class="attachment-size">
+                    {{ formatFileSize(att.size) }}
+                    @if (att.artifactId) {
+                      <span> &middot; Click to preview</span>
+                    }
+                  </div>
+                </span>
+                <span mjRowTrailing class="attachment-actions">
+                  @if (att.artifactId) {
+                    <button
+                      type="button"
+                      class="attachment-action"
+                      title="Preview in place"
+                      aria-label="Preview in place"
+                      (click)="$event.stopPropagation(); openAttachment(att, $event)"
+                    >
+                      <i class="fa-solid fa-eye" aria-hidden="true"></i>
+                    </button>
+                  }
+                  <button
+                    type="button"
+                    class="attachment-download"
+                    title="Download"
+                    aria-label="Download attachment"
+                    (click)="$event.stopPropagation(); downloadAttachment(att)"
+                  >
+                    <i class="fa-solid fa-download" aria-hidden="true"></i>
+                  </button>
+                </span>
+              </mj-row>
             }
-          </div>
+            </div>
+          </mj-card>
         }
       </div>
 
       <div class="reply-bar">
-        <button class="reply-attach" title="Attach file">
-          <i class="fa-solid fa-paperclip"></i>
+        <button class="reply-attach" type="button" title="Attach file" aria-label="Attach file">
+          <i class="fa-solid fa-paperclip" aria-hidden="true"></i>
         </button>
         <div class="reply-input-wrap">
           <input
@@ -329,14 +487,14 @@ interface WorkspaceNavItem {
             (keyup.enter)="onSendReply()"
           >
         </div>
-        <button class="reply-send" (click)="onSendReply()" [disabled]="!replyText.trim() || sendingReply">
-          <i class="fa-solid fa-paper-plane"></i>
+        <button class="reply-send" type="button" (click)="onSendReply()" [disabled]="!replyText.trim() || sendingReply">
+          <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
           Send
         </button>
       </div>
     } @else {
       <div class="no-selection">
-        <i class="fa-solid fa-envelope-open-text"></i>
+        <i class="fa-solid fa-envelope-open-text" aria-hidden="true"></i>
         <h3>Select a message to view</h3>
         <p>Choose from the message list on the left</p>
       </div>
@@ -346,14 +504,14 @@ interface WorkspaceNavItem {
   <!-- COMPOSE: start a new secure thread -->
   @if (composeOpen) {
     <div class="compose-overlay" (click)="closeCompose()">
-      <div class="compose-modal" (click)="$event.stopPropagation()">
-        <div class="compose-modal__head">
+      <mj-card class="compose-modal" Level="overlay" Elevation="lg" Padding="none" Gap="none" (click)="$event.stopPropagation()">
+        <div mjCardHeader class="compose-modal__head">
           <h3>New secure conversation</h3>
-          <button class="compose-modal__close" (click)="closeCompose()"><i class="fa-solid fa-xmark"></i></button>
+          <button class="compose-modal__close" type="button" (click)="closeCompose()" aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
         </div>
 
         @if (!composeLink) {
-          <div class="compose-modal__body">
+          <div mjCardBody class="compose-modal__body">
             <label class="compose-field">
               <span>Contact email</span>
               <input type="email" [(ngModel)]="composeEmail" placeholder="contact@example.com" [disabled]="composeBusy">
@@ -368,63 +526,89 @@ interface WorkspaceNavItem {
             </label>
             @if (composeError) { <div class="compose-error">{{ composeError }}</div> }
           </div>
-          <div class="compose-modal__foot">
-            <button class="compose-submit" (click)="submitCompose()" [disabled]="!composeEmail.trim() || !composeMessage.trim() || composeBusy">
+          <div mjCardFooter class="compose-modal__foot">
+            <button class="compose-submit" type="button" (click)="submitCompose()" [disabled]="!composeEmail.trim() || !composeMessage.trim() || composeBusy">
               {{ composeBusy ? 'Starting…' : 'Start secure conversation' }}
             </button>
-            <button class="compose-cancel" (click)="closeCompose()">Cancel</button>
+            <button class="compose-cancel" type="button" (click)="closeCompose()">Cancel</button>
           </div>
         } @else {
-          <div class="compose-modal__body">
-            <div class="compose-success"><i class="fa-solid fa-circle-check"></i> Secure conversation started.</div>
+          <div mjCardBody class="compose-modal__body">
+            <div class="compose-success"><mj-icon Name="check" Size="sm" Tone="success" [Decorative]="true" /><span>Secure conversation started.</span></div>
             <p class="compose-hint">Send this secure link to the contact so they can access the conversation:</p>
             <div class="compose-link-row">
               <input class="compose-link" type="text" [value]="composeLink" readonly>
-              <button class="compose-copy" (click)="copyComposeLink()"><i class="fa-solid fa-copy"></i> Copy</button>
+              <button class="compose-copy" type="button" (click)="copyComposeLink()"><i class="fa-solid fa-copy" aria-hidden="true"></i> Copy</button>
             </div>
           </div>
-          <div class="compose-modal__foot">
-            <button class="compose-submit" (click)="closeCompose()">Done</button>
+          <div mjCardFooter class="compose-modal__foot">
+            <button class="compose-submit" type="button" (click)="closeCompose()">Done</button>
           </div>
         }
-      </div>
+      </mj-card>
     </div>
   }
 
+  <!-- IN-PLACE MJ DOC ARTIFACT PREVIEW HOST -->
+  <mj-secure-messaging-artifact-preview
+    [ArtifactId]="previewAttachment?.artifactId ?? null"
+    [Filename]="previewAttachment?.filename ?? ''"
+    [ContentType]="previewAttachment?.contentType ?? ''"
+    [FileSize]="previewAttachment?.size ?? 0"
+    [CanDownload]="!!(previewAttachment?.fileId || previewAttachment?.id)"
+    [TriggerElement]="previewTriggerElement"
+    [Provider]="Provider"
+    (DownloadRequested)="onPreviewDownloadRequested()"
+    (Closed)="closeAttachmentPreview()">
+  </mj-secure-messaging-artifact-preview>
+
 </div>
+</mj-surface>
   `,
   styles: [`
 /* ============================================================ */
 /* SECURE MESSAGING — EXECUTIVE VIEW                            */
-/* Uses --mat-sys-* design tokens from MJ Explorer              */
+/* Uses semantic --mj-* design tokens                           */
 /* ============================================================ */
 
 :host {
-  display: block;
+  display: flex;
+  flex-direction: column;
   height: 100%;
+  min-height: 0;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+.sm-exec-surface {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
 }
 
 /* ─── THREE-COLUMN LAYOUT ─── */
 
 .sm-layout {
   display: flex;
+  flex: 1;
+  min-height: 0;
   height: 100%;
   overflow: hidden;
-  background: var(--mat-sys-surface-container, var(--mj-bg-surface-sunken));
+  background: var(--mj-bg-surface-sunken);
 }
 
-/* ─── LEFT SIDEBAR (always dark) ─── */
+/* ─── LEFT SIDEBAR ─── */
 
 .sm-sidebar {
   width: 240px;
   min-width: 240px;
-  background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
-  color: #f8fafc;
+  background: var(--mj-bg-surface-card);
+  color: var(--mj-text-primary);
   display: flex;
   flex-direction: column;
-  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  border-right: 1px solid var(--mj-border-default);
   transition: width 0.2s ease, min-width 0.2s ease;
 }
 
@@ -438,7 +622,7 @@ interface WorkspaceNavItem {
   align-items: center;
   justify-content: space-between;
   padding: 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--mj-border-subtle);
 }
 
 .sidebar-brand {
@@ -449,7 +633,7 @@ interface WorkspaceNavItem {
 
 .sidebar-brand i {
   font-size: 16px;
-  color: var(--mat-sys-primary, var(--mj-brand-primary));
+  color: var(--mj-brand-primary);
 }
 
 .brand-text {
@@ -466,8 +650,8 @@ interface WorkspaceNavItem {
   width: 28px;
   height: 28px;
   border: none;
-  background: rgba(255, 255, 255, 0.06);
-  color: #94a3b8;
+  background: var(--mj-bg-surface-sunken);
+  color: var(--mj-text-muted);
   border-radius: 6px;
   cursor: pointer;
   display: flex;
@@ -479,8 +663,8 @@ interface WorkspaceNavItem {
 }
 
 .sidebar-toggle:hover {
-  background: rgba(255, 255, 255, 0.12);
-  color: #f8fafc;
+  background: var(--mj-bg-surface-hover);
+  color: var(--mj-text-primary);
 }
 
 /* Profile */
@@ -490,7 +674,7 @@ interface WorkspaceNavItem {
   display: flex;
   align-items: center;
   gap: 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--mj-border-subtle);
 }
 
 .sidebar-collapsed .sidebar-profile {
@@ -501,14 +685,14 @@ interface WorkspaceNavItem {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  background: var(--mj-brand-primary);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 13px;
   font-weight: 700;
   flex-shrink: 0;
-  color: #ffffff;
+  color: var(--mj-brand-on-primary);
 }
 
 .profile-avatar-img {
@@ -534,7 +718,7 @@ interface WorkspaceNavItem {
 
 .profile-email {
   font-size: 11px;
-  color: #94a3b8;
+  color: var(--mj-text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -545,10 +729,10 @@ interface WorkspaceNavItem {
 .compose-btn {
   margin: 16px;
   padding: 11px 0;
-  background: var(--mat-sys-primary, var(--mj-brand-primary));
+  background: var(--mj-brand-primary);
   border: none;
   border-radius: 10px;
-  color: var(--mat-sys-on-primary, var(--mj-brand-on-primary));
+  color: var(--mj-brand-on-primary);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -584,7 +768,7 @@ interface WorkspaceNavItem {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.8px;
-  color: #64748b;
+  color: var(--mj-text-muted);
 }
 
 .sidebar-collapsed .sidebar-section-label {
@@ -598,68 +782,54 @@ interface WorkspaceNavItem {
 }
 
 .sidebar-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 9px 16px;
-  color: #cbd5e1;
+  --mj-row-min-height: 36px;
+  --mj-row-padding-block: 6px;
+  --mj-row-padding-inline: 16px;
+  --mj-row-gap: 12px;
+  --mj-row-radius: 0px;
+  color: var(--mj-text-secondary);
   font-size: 13px;
   font-weight: 500;
-  cursor: pointer;
-  transition: all 0.15s;
   position: relative;
 }
 
-.sidebar-item:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: #f8fafc;
-}
-
-.sidebar-item.active {
+.sidebar-item.is-selected {
   background: color-mix(in srgb, var(--mj-brand-primary) 15%, transparent);
   color: var(--mj-brand-primary);
+  border-color: transparent;
 }
 
-.sidebar-item.active i {
+.sidebar-item.is-selected .sidebar-item-icon i {
   color: var(--mj-brand-primary);
 }
 
-.sidebar-item i {
+.sidebar-item-icon i {
   width: 18px;
   text-align: center;
   font-size: 14px;
-  color: #94a3b8;
+  color: var(--mj-text-muted);
   flex-shrink: 0;
 }
 
-.sidebar-item .badge {
-  margin-left: auto;
-  background: var(--mat-sys-primary, var(--mj-brand-primary));
-  color: var(--mj-brand-on-primary);
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 10px;
-  min-width: 20px;
-  text-align: center;
+.sidebar-item-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .sidebar-collapsed .sidebar-item {
   justify-content: center;
-  padding: 12px;
+  --mj-row-padding-inline: 12px;
 }
 
-.sidebar-collapsed .sidebar-item span {
+.sidebar-collapsed .sidebar-item-label {
   display: none;
 }
 
-.sidebar-collapsed .sidebar-item .badge {
+.sidebar-collapsed .sidebar-item-badge-wrap {
   position: absolute;
   top: 4px;
-  right: 8px;
-  margin-left: 0;
-  font-size: 9px;
-  padding: 1px 5px;
+  right: 6px;
 }
 
 /* Sidebar footer */
@@ -670,11 +840,11 @@ interface WorkspaceNavItem {
 
 .sidebar-footer {
   padding: 16px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid var(--mj-border-subtle);
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #64748b;
+  color: var(--mj-text-muted);
   font-size: 11px;
 }
 
@@ -703,9 +873,27 @@ interface WorkspaceNavItem {
 }
 
 .list-header {
-  padding: 16px;
-  border-bottom: 1px solid var(--mat-sys-outline-variant, var(--mj-border-default));
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--mj-border-default);
   flex-shrink: 0;
+}
+
+.exec-kpi-surface {
+  display: block;
+  margin-bottom: 10px;
+}
+
+.exec-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.exec-kpi-tile {
+  --mj-stat-tile-padding: 8px 10px;
+  --mj-stat-tile-gap: 2px;
+  --mj-stat-tile-min-height: auto;
+  --mj-metric-value-size: var(--mj-text-lg);
 }
 
 .search-box {
@@ -822,45 +1010,50 @@ interface WorkspaceNavItem {
 /* Message item */
 
 .msg-item {
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--mat-sys-surface-container, var(--mj-border-default));
-  cursor: pointer;
-  transition: all 0.15s;
+  --mj-row-padding-block: 12px;
+  --mj-row-padding-inline: 16px;
+  --mj-row-gap: 8px;
+  --mj-row-radius: 0px;
+  align-items: flex-start;
+  border-bottom: 1px solid var(--mj-border-subtle);
   position: relative;
 }
 
-.msg-item:hover {
-  background: var(--mat-sys-surface-container-low, var(--mj-bg-surface-hover));
-}
-
-.msg-item.active {
-  background: var(--mat-sys-primary-container, color-mix(in srgb, var(--mj-brand-primary) 10%, var(--mj-bg-surface)));
-  border-left: 3px solid var(--mat-sys-primary, var(--mj-brand-primary));
-  padding-left: 13px;
+.msg-item.is-selected {
+  background: color-mix(in srgb, var(--mj-brand-primary) 10%, var(--mj-bg-surface));
+  border-color: transparent;
+  border-bottom-color: var(--mj-border-subtle);
+  border-left: 3px solid var(--mj-brand-primary);
+  --mj-row-padding-inline: 13px;
 }
 
 .msg-item.unread .msg-sender {
   font-weight: 700;
-  color: var(--mat-sys-on-surface, var(--mj-text-primary));
+  color: var(--mj-text-primary);
 }
 
 .msg-item.unread::before {
   content: '';
   position: absolute;
-  left: 16px;
-  top: 18px;
+  left: 12px;
+  top: 17px;
   width: 8px;
   height: 8px;
-  background: var(--mat-sys-primary, var(--mj-brand-primary));
+  background: var(--mj-brand-primary);
   border-radius: 50%;
 }
 
 .msg-item.unread {
-  padding-left: 32px;
+  padding-left: 28px;
 }
 
-.msg-item.active.unread {
-  padding-left: 29px;
+.msg-item.is-selected.unread {
+  padding-left: 25px;
+}
+
+.msg-row-body {
+  min-width: 0;
+  flex: 1;
 }
 
 .msg-row-top {
@@ -873,19 +1066,19 @@ interface WorkspaceNavItem {
 .msg-sender {
   font-size: 13px;
   font-weight: 600;
-  color: var(--mat-sys-on-surface, var(--mj-text-primary));
+  color: var(--mj-text-primary);
 }
 
 .msg-time {
   font-size: 11px;
-  color: var(--mat-sys-on-surface-variant, var(--mj-text-disabled));
+  color: var(--mj-text-disabled);
   flex-shrink: 0;
 }
 
 .msg-subject {
   font-size: 13px;
   font-weight: 500;
-  color: var(--mat-sys-on-surface, var(--mj-text-primary));
+  color: var(--mj-text-primary);
   margin-bottom: 3px;
   white-space: nowrap;
   overflow: hidden;
@@ -894,7 +1087,7 @@ interface WorkspaceNavItem {
 
 .msg-preview {
   font-size: 12px;
-  color: var(--mat-sys-on-surface-variant, var(--mj-text-disabled));
+  color: var(--mj-text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -907,47 +1100,12 @@ interface WorkspaceNavItem {
   gap: 8px;
 }
 
-/* Status badges */
-
-.status-badge {
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: var(--mat-sys-corner-extra-small, 4px);
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
-}
-
-.status-new {
-  background: var(--mj-status-info-bg);
-  color: var(--mj-status-info-text);
-}
-
-.status-escalated {
-  background: var(--mj-status-warning-bg);
-  color: var(--mj-status-warning-text);
-}
-
-.status-delivered {
-  background: var(--mj-status-success-bg);
-  color: var(--mj-status-success-text);
-}
-
-.status-system {
-  background: var(--mat-sys-surface-container, var(--mj-bg-surface-sunken));
-  color: var(--mat-sys-on-surface-variant, var(--mj-text-muted));
-}
-
-.status-replied {
-  background: #ede9fe;
-  color: #7c3aed;
-}
-
 .msg-indicators {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-left: auto;
+  padding-top: 2px;
 }
 
 .msg-indicator {
@@ -955,7 +1113,7 @@ interface WorkspaceNavItem {
   align-items: center;
   gap: 3px;
   font-size: 11px;
-  color: var(--mat-sys-on-surface-variant, var(--mj-text-disabled));
+  color: var(--mj-text-disabled);
 }
 
 .msg-indicator i {
@@ -963,7 +1121,7 @@ interface WorkspaceNavItem {
 }
 
 .msg-star {
-  color: var(--mat-sys-outline, var(--mj-border-strong));
+  color: var(--mj-border-strong);
   font-size: 13px;
   cursor: pointer;
   transition: color 0.15s;
@@ -1026,11 +1184,11 @@ interface WorkspaceNavItem {
   width: 48px;
   height: 48px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #f59e0b, #d97706);
+  background: var(--mj-status-warning);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--mj-text-inverse);
+  color: var(--mj-status-on-warning);
   font-size: 16px;
   font-weight: 700;
   flex-shrink: 0;
@@ -1101,6 +1259,10 @@ interface WorkspaceNavItem {
   color: var(--mat-sys-on-surface, var(--mj-text-secondary));
 }
 
+.detail-action-btn .fa-star.starred {
+  color: var(--mj-status-warning);
+}
+
 /* Security bar */
 
 .security-bar {
@@ -1115,103 +1277,9 @@ interface WorkspaceNavItem {
   color: var(--mj-status-success-text);
 }
 
-/* ─── Action panel (Request files / Send for signature) ─── */
-
-.action-panel {
-  margin: 12px 28px 0;
-  padding: 16px;
-  background: var(--mat-sys-surface-container-low, var(--mj-bg-surface-card));
-  border: 1px solid var(--mat-sys-outline-variant, var(--mj-border-default));
-  border-radius: var(--mat-sys-corner-medium, 12px);
-}
-
-.action-panel-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--mat-sys-on-surface, var(--mj-text-primary));
-  margin-bottom: 12px;
-}
-
-.action-panel-header i {
-  color: var(--mat-sys-primary, var(--mj-brand-primary));
-}
-
-.action-panel-close {
-  margin-left: auto;
-  border: none;
-  background: transparent;
-  color: var(--mat-sys-on-surface-variant, var(--mj-text-disabled));
-  cursor: pointer;
-  font-size: 14px;
-}
-
-.action-panel-input {
-  width: 100%;
-  box-sizing: border-box;
-  margin-bottom: 8px;
-  padding: 8px 10px;
-  border: 1px solid var(--mat-sys-outline-variant, var(--mj-border-default));
-  border-radius: var(--mat-sys-corner-small, 8px);
-  background: var(--mat-sys-surface-container-lowest, var(--mj-bg-surface));
-  color: var(--mat-sys-on-surface, var(--mj-text-primary));
-  font-family: inherit;
-  font-size: 13px;
-  resize: vertical;
-}
-
-.action-panel-input:focus {
-  outline: none;
-  border-color: var(--mat-sys-primary, var(--mj-brand-primary));
-}
-
-.action-panel-error {
-  font-size: 12px;
-  color: var(--mat-sys-error, var(--mj-status-error-text));
-  margin-bottom: 8px;
-}
-
-.action-panel-label {
+mj-secure-messaging-action-panel {
   display: block;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-  color: var(--mat-sys-on-surface-variant, var(--mj-text-muted));
-  margin-bottom: 4px;
-}
-
-.action-panel-hint {
-  font-size: 12px;
-  color: var(--mat-sys-on-surface-variant, var(--mj-text-muted));
-  margin-bottom: 8px;
-}
-
-.action-panel-footer {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.action-panel-submit {
-  padding: 8px 16px;
-  border: none;
-  border-radius: var(--mat-sys-corner-small, 8px);
-  background: var(--mat-sys-primary, var(--mj-brand-primary));
-  color: var(--mat-sys-on-primary, var(--mj-brand-on-primary));
-  font-weight: 600;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.action-panel-submit:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.security-bar i {
-  font-size: 13px;
+  margin: 12px 28px 0;
 }
 
 /* Detail body */
@@ -1278,7 +1346,7 @@ interface WorkspaceNavItem {
   background: var(--mat-sys-surface-container-lowest, var(--mj-bg-surface));
   border-radius: var(--mat-sys-corner-medium, 12px);
   padding: 28px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--mj-shadow-sm);
   border: 1px solid var(--mat-sys-outline-variant, var(--mj-border-default));
   font-size: 14px;
   line-height: 1.7;
@@ -1317,37 +1385,52 @@ interface WorkspaceNavItem {
 .attachments-section {
   margin-top: 20px;
   max-width: 720px;
+  overflow: hidden;
 }
 
 .attachments-header {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 8px;
+  padding: 12px 16px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--mat-sys-on-surface-variant, var(--mj-text-muted));
-  margin-bottom: 12px;
+  color: var(--mj-text-muted);
+  border-bottom: 1px solid var(--mj-border-subtle);
+}
+
+.attachments-list {
+  display: flex;
+  flex-direction: column;
 }
 
 .attachment-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
-  background: var(--mat-sys-surface-container-lowest, var(--mj-bg-surface));
-  border: 1px solid var(--mat-sys-outline-variant, var(--mj-border-default));
-  border-radius: var(--mat-sys-corner-small, 8px);
-  margin-bottom: 8px;
-  transition: all 0.15s;
+  --mj-row-padding-block: 10px;
+  --mj-row-padding-inline: 16px;
+  --mj-row-gap: 12px;
+  --mj-row-radius: 0px;
+  border-bottom: 1px solid var(--mj-border-subtle);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.attachment-item:last-child {
+  border-bottom: none;
 }
 
 .attachment-item:hover {
-  border-color: var(--mat-sys-outline, var(--mj-border-strong));
+  background: var(--mj-bg-surface-hover);
 }
 
-.attachment-item > i {
+.attachment-item:focus-visible {
+  outline: none;
+  box-shadow: var(--mj-focus-ring);
+}
+
+.attachment-leading i {
   font-size: 20px;
-  color: var(--mat-sys-primary, var(--mj-brand-primary));
+  color: var(--mj-brand-primary);
   width: 24px;
   text-align: center;
 }
@@ -1357,10 +1440,17 @@ interface WorkspaceNavItem {
   min-width: 0;
 }
 
+.attachment-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
 .attachment-name {
   font-size: 13px;
   font-weight: 500;
-  color: var(--mat-sys-on-surface, var(--mj-text-primary));
+  color: var(--mj-text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1368,16 +1458,23 @@ interface WorkspaceNavItem {
 
 .attachment-size {
   font-size: 11px;
-  color: var(--mat-sys-on-surface-variant, var(--mj-text-disabled));
+  color: var(--mj-text-muted);
 }
 
+.attachment-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.attachment-action,
 .attachment-download {
   width: 32px;
   height: 32px;
   border: none;
   background: transparent;
-  color: var(--mat-sys-on-surface-variant, var(--mj-text-disabled));
-  border-radius: var(--mat-sys-corner-small, 8px);
+  color: var(--mj-text-muted);
+  border-radius: var(--mj-radius-md, 8px);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -1386,9 +1483,10 @@ interface WorkspaceNavItem {
   transition: all 0.15s;
 }
 
+.attachment-action:hover,
 .attachment-download:hover {
-  background: var(--mat-sys-surface-container, var(--mj-bg-surface-hover));
-  color: var(--mat-sys-primary, var(--mj-brand-primary));
+  background: var(--mj-bg-surface-hover);
+  color: var(--mj-brand-primary);
 }
 
 /* Reply bar */
@@ -1485,15 +1583,12 @@ interface WorkspaceNavItem {
 /* Compose modal */
 .compose-overlay {
   position: fixed; inset: 0; z-index: 1000;
-  background: var(--mj-bg-overlay, rgba(0,0,0,0.4));
+  background: var(--mj-bg-overlay);
   display: flex; align-items: center; justify-content: center;
 }
 .compose-modal {
   width: 480px; max-width: calc(100vw - 32px);
-  background: var(--mj-bg-surface);
-  border: 1px solid var(--mj-border-default);
-  border-radius: 14px;
-  box-shadow: 0 12px 40px rgba(0,0,0,0.18);
+  --mj-card-radius: 14px;
   overflow: hidden;
 }
 .compose-modal__head {
@@ -1536,7 +1631,13 @@ interface WorkspaceNavItem {
   padding: 10px 18px; font-size: 14px; color: var(--mj-text-secondary); cursor: pointer;
 }
 .compose-cancel:hover { background: var(--mj-bg-surface-hover); }
-.compose-success { color: var(--mj-status-success-text); font-weight: 600; }
+.compose-success {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--mj-status-success-text);
+  font-weight: 600;
+}
 .compose-hint { font-size: 13px; color: var(--mj-text-secondary); margin: 0; }
 .compose-link-row { display: flex; gap: 8px; }
 .compose-link {
@@ -1597,7 +1698,7 @@ interface WorkspaceNavItem {
 
   .sidebar-profile,
   .sidebar-section-label,
-  .sidebar-item span,
+  .sidebar-item-label,
   .sidebar-footer span,
   .compose-btn span,
   .brand-text {
@@ -1606,16 +1707,13 @@ interface WorkspaceNavItem {
 
   .sidebar-item {
     justify-content: center;
-    padding: 12px;
+    --mj-row-padding-inline: 12px;
   }
 
-  .sidebar-item .badge {
+  .sidebar-item-badge-wrap {
     position: absolute;
     top: 4px;
-    right: 8px;
-    margin-left: 0;
-    font-size: 9px;
-    padding: 1px 5px;
+    right: 6px;
   }
 
   .compose-btn {
@@ -1644,8 +1742,16 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
   /** When set, the inbox loads + selects this thread (used to focus a thread opened from the workspace). */
   @Input() focusThreadId: string | null = null;
 
+  /** Optional metadata provider override for multi-provider Angular hosts. */
+  @Input() Provider: IMetadataProvider | null = null;
+
   /** Base URL where the contact-facing widget is hosted; magic links are built as `${this}/?ml=<token>`. */
   @Input() PortalBaseUrl = '';
+
+  /** Active metadata provider (explicit `@Input() Provider` or default global provider). */
+  public get ProviderToUse(): IMetadataProvider {
+    return this.Provider ?? Metadata.Provider;
+  }
 
   /** Emitted when a contact is chosen to open their 360 workspace (consumed by the coordinator/host). */
   @Output() contactSelected = new EventEmitter<ContactSelection>();
@@ -1684,6 +1790,9 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
   filteredMessages: SecureMessageItem[] = [];
   searchQuery = '';
   sortMode: 'date' | 'sender' | 'status' = 'date';
+  unreadCount = 0;
+  escalatedCount = 0;
+  documentCount = 0;
 
   /* ─── Workspaces (per-person grouping) ─── */
   workspaceNavItems: WorkspaceNavItem[] = [];
@@ -1712,12 +1821,18 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
   // Which mode the shared <mj-secure-messaging-action-panel> opens in (null = closed).
   actionPanel: 'request' | 'signature' | null = null;
 
+  /* ─── In-place artifact preview state ─── */
+  /** Currently previewed MJ Doc attachment (`MessageFile.ArtifactID`), or null when closed. */
+  previewAttachment: MessageAttachment | null = null;
+  /** Attachment row element that triggered the preview, used to restore focus on close. */
+  previewTriggerElement: HTMLElement | null = null;
+
   /* ─── Loading ─── */
   isLoading = true;
 
   constructor(
-    private cdr: ChangeDetectorRef,
-    @Optional() private authService: MJAuthBase | null = null,
+    @Inject(ChangeDetectorRef) private cdr: ChangeDetectorRef,
+    @Optional() @Inject(MJAuthBase) private authService: MJAuthBase | null = null,
   ) {}
 
   ngOnInit(): void {
@@ -1733,7 +1848,7 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
    * blocks the header, and re-renders explicitly when it arrives (mirrors the MJ shell).
    */
   private loadCurrentUser(): void {
-    const user = Metadata.Provider?.CurrentUser;
+    const user = this.ProviderToUse?.CurrentUser;
     if (!user) return;
     this.userName = user.FirstLast || user.Name || user.Email || '';
     this.userInitials = this.computeInitials(this.userName);
@@ -1744,8 +1859,7 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
   /** Background avatar resolution — DB-cached image/icon first, auth-provider photo as fallback. */
   private async loadAvatar(userId: string): Promise<void> {
     try {
-      const md = new Metadata();
-      const userEntity = await md.GetEntityObject<MJUserEntity>('MJ: Users');
+      const userEntity = await this.ProviderToUse.GetEntityObject<MJUserEntity>('MJ: Users');
       if (await userEntity.Load(userId)) {
         if (userEntity.UserImageURL) {
           this.avatarUrl = userEntity.UserImageURL;
@@ -1769,11 +1883,13 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
 
   toggleSidebar(): void {
     this.isSidebarCollapsed = !this.isSidebarCollapsed;
+    this.cdr.markForCheck();
   }
 
   selectNav(navId: string): void {
     this.activeNav = navId;
     this.applyFilter();
+    this.cdr.markForCheck();
   }
 
   /** Open the compose dialog to start a brand-new secure thread with a contact. */
@@ -1784,10 +1900,12 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
     this.composeMessage = '';
     this.composeError = '';
     this.composeLink = '';
+    this.cdr.markForCheck();
   }
 
   closeCompose(): void {
     this.composeOpen = false;
+    this.cdr.markForCheck();
   }
 
   /**
@@ -1808,7 +1926,7 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
         this.composeError = 'The compose action is not available in this environment.';
         return;
       }
-      const client = new GraphQLActionClient(Metadata.Provider as unknown as GraphQLDataProvider);
+      const client = new GraphQLActionClient(this.ProviderToUse as GraphQLDataProvider);
       const result = await client.RunAction(actionId, [
         { Name: 'ContactEmail', Value: email, Type: 'Input' },
         { Name: 'ContactName', Value: this.composeName.trim(), Type: 'Input' },
@@ -1848,8 +1966,7 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
    * Trailing slashes are trimmed so the link never doubles `//`.
    */
   private portalBaseUrl(): string {
-    const w = window as unknown as { __SECURE_MESSAGING_PORTAL_URL__?: string };
-    const base = this.PortalBaseUrl || w.__SECURE_MESSAGING_PORTAL_URL__ || 'http://localhost:4400';
+    const base = this.PortalBaseUrl || window.__SECURE_MESSAGING_PORTAL_URL__ || 'http://localhost:4400';
     return base.replace(/\/+$/, '');
   }
 
@@ -1992,29 +2109,41 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
     }
     this.replyText = '';
     this.closeActionPanel();
-    // Seed the conversation view with the clicked message, then load the full thread.
+    this.closeAttachmentPreview();
+    // Seed the conversation view with the clicked message, then load the full thread + attachments
+    // in one batched/cached call via SecureMessagingEngineBase.LoadThreadWindow.
     this.threadMessages = message.threadId ? [message] : [];
-    void this.loadThread(message);
-    void this.loadAttachments(message);
+    this.cdr.markForCheck();
+    void this.loadSelectedThreadWindow(message);
   }
 
-  /** Load every message in the selected message's thread (oldest-first) for the conversation view. */
-  private async loadThread(message: SecureMessageItem): Promise<void> {
+  /**
+   * Load the selected message's thread window (messages + attachments) via
+   * SecureMessagingEngineBase's bounded per-thread LRU cache (1 batched RunViews on cache miss,
+   * 0 round-trips on cache hit, auto-invalidated on entity save/delete).
+   */
+  private async loadSelectedThreadWindow(message: SecureMessageItem): Promise<void> {
     if (!message.threadId) { this.threadMessages = [message]; return; }
     try {
-      const rv = new RunView();
-      const result = await rv.RunView({
-        EntityName: 'MJ_BizApps_SecureMessaging: Secure Messages',
-        ExtraFilter: `ThreadID = '${message.threadId.replace(/'/g, "''")}'`,
-        OrderBy: 'ReceivedAt ASC',
-        ResultType: 'simple',
+      const windowData = await SecureMessagingEngineBase.Instance.LoadThreadWindow(message.threadId, {
+        includeFileRequests: false,
+        provider: this.ProviderToUse,
       });
-      if (result.Success && result.Results && this.selectedMessage?.id === message.id) {
-        this.threadMessages = result.Results.map(r => this.mapToMessageItem(r as Record<string, unknown>));
-        this.cdr.detectChanges();
-      }
+      if (this.selectedMessage?.id !== message.id) return;
+      this.threadMessages = windowData.messages.map(r => this.mapRowToMessageItem(r));
+      const atts: MessageAttachment[] = windowData.files.map(r => ({
+        id: r.ID,
+        artifactId: r.ArtifactID ?? null,
+        fileId: r.FileID,
+        filename: r.Filename ?? 'file',
+        contentType: r.ContentType ?? '',
+        size: Number(r.Size ?? 0),
+      }));
+      message.attachments = atts;
+      message.attachmentCount = atts.length;
+      this.cdr.detectChanges();
     } catch (e) {
-      console.error('Failed to load thread', e);
+      console.error('Failed to load thread window', e);
     }
   }
 
@@ -2025,43 +2154,13 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
    */
   private async persistRead(message: SecureMessageItem): Promise<void> {
     try {
-      const md = new Metadata();
-      const rec = await md.GetEntityObject<mjBizAppsSecureMessagingSecureMessageEntity>('MJ_BizApps_SecureMessaging: Secure Messages');
+      const rec = await this.ProviderToUse.GetEntityObject<mjBizAppsSecureMessagingSecureMessageEntity>('MJ_BizApps_SecureMessaging: Secure Messages');
       if (!(await rec.Load(message.id))) return;
       if (rec.Status !== 'New') return;
       rec.Status = 'Read';
       await rec.Save();
     } catch (e) {
       console.error('Failed to persist read state', e);
-    }
-  }
-
-  /** Loads the files attached to a message's thread from the owned MessageFile entity. */
-  private async loadAttachments(message: SecureMessageItem): Promise<void> {
-    if (!message.threadId) return;
-    try {
-      const rv = new RunView();
-      const result = await rv.RunView({
-        EntityName: 'MJ_BizApps_SecureMessaging: Message Files',
-        ExtraFilter: `ThreadID = '${message.threadId.replace(/'/g, "''")}'`,
-        OrderBy: '__mj_CreatedAt ASC',
-        ResultType: 'simple',
-      });
-      if (result.Success && result.Results) {
-        const atts = (result.Results as Record<string, unknown>[]).map(r => ({
-          id: r['ID'] as string,
-          filename: (r['Filename'] as string) ?? 'file',
-          contentType: (r['ContentType'] as string) ?? '',
-          size: Number(r['Size'] ?? 0),
-        }));
-        // Only mutate if this message is still selected (avoid races on quick switches).
-        if (this.selectedMessage?.id === message.id) {
-          message.attachments = atts;
-          message.attachmentCount = atts.length;
-        }
-      }
-    } catch (e) {
-      console.error('Failed to load attachments', e);
     }
   }
 
@@ -2076,8 +2175,7 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
   /** Persist a message's star state to the owned SecureMessage record so it survives reload. */
   private async persistStar(message: SecureMessageItem): Promise<void> {
     try {
-      const md = new Metadata();
-      const rec = await md.GetEntityObject<mjBizAppsSecureMessagingSecureMessageEntity>('MJ_BizApps_SecureMessaging: Secure Messages');
+      const rec = await this.ProviderToUse.GetEntityObject<mjBizAppsSecureMessagingSecureMessageEntity>('MJ_BizApps_SecureMessaging: Secure Messages');
       if (!(await rec.Load(message.id))) return;
       if (rec.IsStarred === message.isStarred) return;
       rec.IsStarred = message.isStarred;
@@ -2110,7 +2208,7 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
     const deleting = !this.deletedThreadIds.has(threadId);
     if (deleting && !confirm('Move this conversation to Trash? It will be hidden but can be restored.')) return;
     try {
-      const rv = new RunView();
+      const rv = RunView.FromMetadataProvider(this.ProviderToUse);
       const res = await rv.RunView<mjBizAppsSecureMessagingSecureThreadEntity>({
         EntityName: 'MJ_BizApps_SecureMessaging: Secure Threads',
         ExtraFilter: `ID = '${threadId.replace(/'/g, "''")}'`,
@@ -2160,7 +2258,7 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
     if (!threadId) return;
     const archiving = !this.archivedThreadIds.has(threadId);
     try {
-      const rv = new RunView();
+      const rv = RunView.FromMetadataProvider(this.ProviderToUse);
       const res = await rv.RunView<mjBizAppsSecureMessagingSecureThreadEntity>({
         EntityName: 'MJ_BizApps_SecureMessaging: Secure Threads',
         ExtraFilter: `ID = '${threadId.replace(/'/g, "''")}'`,
@@ -2208,7 +2306,7 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
         console.error('Send Secure Message action is not available in this environment.');
         return;
       }
-      const client = new GraphQLActionClient(Metadata.Provider as unknown as GraphQLDataProvider);
+      const client = new GraphQLActionClient(this.ProviderToUse as GraphQLDataProvider);
       const result = await client.RunAction(actionId, [
         { Name: 'ThreadID', Value: threadId, Type: 'Input' },
         { Name: 'Content', Value: body, Type: 'Input' },
@@ -2218,8 +2316,11 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
         return;
       }
 
+      // Server-side Action wrote a new SecureMessage — invalidate this thread's cached window.
+      SecureMessagingEngineBase.Instance.InvalidateThread(threadId);
+
       // Optimistically append the sent message to the open conversation.
-      const me = Metadata.Provider?.CurrentUser;
+      const me = this.ProviderToUse?.CurrentUser;
       this.threadMessages = [...this.threadMessages, {
         id: (this.extractOutputParams(result).find(p => p.Name === 'MessageID')?.Value as string) || `tmp-${threadId}-${this.threadMessages.length}`,
         senderName: me?.FirstLast || me?.Name || 'You',
@@ -2246,17 +2347,9 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
     }
   }
 
-  /** Resolve an Action's ID by name. */
+  /** Resolve an Action's ID by name via SecureMessagingEngineBase's cached action lookup. */
   private async resolveActionId(name: string): Promise<string | null> {
-    const rv = new RunView();
-    const res = await rv.RunView({
-      EntityName: 'MJ: Actions',
-      ExtraFilter: `Name = '${name.replace(/'/g, "''")}'`,
-      MaxRows: 1,
-      ResultType: 'simple',
-    });
-    if (!res.Success || res.Results.length === 0) return null;
-    return String((res.Results as Record<string, unknown>[])[0].ID);
+    return SecureMessagingEngineBase.Instance.ResolveActionId(name, undefined, this.ProviderToUse);
   }
 
   /**
@@ -2282,63 +2375,94 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
 
   // The request/signature panel itself (state, pickers, submit) lives in the shared
   // SecureMessagingActionPanelComponent; these just toggle which mode it opens in.
-  openRequestFiles(): void { this.actionPanel = 'request'; }
-  openSendForSignature(): void { this.actionPanel = 'signature'; }
-  closeActionPanel(): void { this.actionPanel = null; }
+  openRequestFiles(): void { this.actionPanel = 'request'; this.cdr.markForCheck(); }
+  openSendForSignature(): void { this.actionPanel = 'signature'; this.cdr.markForCheck(); }
+  closeActionPanel(): void { this.actionPanel = null; this.cdr.markForCheck(); }
+
+  /**
+   * Routes clicking a thread attachment:
+   * - Populated `MessageFile.ArtifactID` -> opens the in-place `<mj-secure-messaging-artifact-preview>` host.
+   * - Null/empty `ArtifactID` -> falls back cleanly to standard file download.
+   */
+  openAttachment(att: MessageAttachment, event?: Event): void {
+    const artifactId = att.artifactId?.trim() || null;
+    if (artifactId) {
+      this.previewTriggerElement =
+        event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+      this.previewAttachment = { ...att, artifactId };
+      this.cdr.detectChanges();
+      return;
+    }
+    void this.downloadAttachment(att);
+  }
+
+  /** Closes the in-place artifact preview host while preserving thread scroll position. */
+  closeAttachmentPreview(): void {
+    if (!this.previewAttachment) return;
+    this.previewAttachment = null;
+    this.previewTriggerElement = null;
+    this.cdr.detectChanges();
+  }
+
+  /** Executes standard download fallback when triggered from inside the preview host. */
+  onPreviewDownloadRequested(): void {
+    if (this.previewAttachment) {
+      void this.downloadAttachment(this.previewAttachment);
+    }
+  }
 
   async downloadAttachment(att: MessageAttachment): Promise<void> {
     try {
-      const rv = new RunView();
+      const rv = RunView.FromMetadataProvider(this.ProviderToUse);
 
-      // 1. MessageFile (att.id) → underlying MJ: Files ID
-      const linkResult = await rv.RunView({
-        EntityName: 'MJ_BizApps_SecureMessaging: Message Files',
-        ExtraFilter: `ID = '${this.esc(att.id)}'`,
-        Fields: ['ID', 'FileID'],
-        MaxRows: 1,
-        ResultType: 'simple',
-      });
-      const fileId = linkResult.Success && linkResult.Results?.length
-        ? ((linkResult.Results[0] as Record<string, unknown>)['FileID'] as string)
-        : null;
+      // 1. Reuse att.fileId from LoadThreadWindow when available; fall back to Message Files only if missing.
+      let fileId = att.fileId ?? null;
+      if (!fileId) {
+        const linkResult = await rv.RunView<MessageFileLookupRow>({
+          EntityName: 'MJ_BizApps_SecureMessaging: Message Files',
+          ExtraFilter: `ID = '${this.esc(att.id)}'`,
+          Fields: ['ID', 'FileID'],
+          MaxRows: 1,
+          ResultType: 'simple',
+        });
+        fileId = linkResult.Success && linkResult.Results?.length
+          ? linkResult.Results[0].FileID
+          : null;
+      }
       if (!fileId) {
         console.error('No underlying file for attachment', att.id);
         return;
       }
 
-      // 2. MJ: Files → ProviderID + ProviderKey
-      const fileResult = await rv.RunView({
-        EntityName: 'MJ: Files',
-        ExtraFilter: `ID = '${this.esc(fileId)}'`,
-        Fields: ['ID', 'Name', 'ProviderID', 'ProviderKey'],
-        MaxRows: 1,
-        ResultType: 'simple',
-      });
+      // 2. MJ: Files → ProviderID + ProviderKey (in parallel with lazy engine config warmup)
+      const [fileResult] = await Promise.all([
+        rv.RunView<FileRecordRow>({
+          EntityName: 'MJ: Files',
+          ExtraFilter: `ID = '${this.esc(fileId)}'`,
+          Fields: ['ID', 'Name', 'ProviderID', 'ProviderKey'],
+          MaxRows: 1,
+          ResultType: 'simple',
+        }),
+        SecureMessagingEngineBase.Instance.Config(false, undefined, this.ProviderToUse),
+      ]);
       if (!fileResult.Success || !fileResult.Results?.length) {
         console.error('File record not found', fileId);
         return;
       }
-      const file = fileResult.Results[0] as Record<string, unknown>;
-      const providerId = file['ProviderID'] as string;
-      const objectName = (file['ProviderKey'] as string) || (file['Name'] as string);
+      const file = fileResult.Results[0];
+      const providerId = file.ProviderID;
+      const objectName = file.ProviderKey || file.Name;
 
-      // 3. Resolve a storage account on that provider (first active)
-      const acctResult = await rv.RunView({
-        EntityName: 'MJ: File Storage Accounts',
-        ExtraFilter: `ProviderID = '${this.esc(providerId)}'`,
-        Fields: ['ID', 'ProviderID'],
-        MaxRows: 1,
-        ResultType: 'simple',
-      });
-      if (!acctResult.Success || !acctResult.Results?.length) {
+      // 3. Resolve storage account from SecureMessagingEngineBase cache (CacheLocal: false)
+      const acct = SecureMessagingEngineBase.Instance.FindStorageAccountByProviderId(providerId);
+      if (!acct) {
         console.error('No storage account configured for provider', providerId);
         return;
       }
-      const accountId = (acctResult.Results[0] as Record<string, unknown>)['ID'] as string;
 
       // 4. Pre-auth download URL via the storage client, then open it
-      const client = new GraphQLFileStorageClient(Metadata.Provider as unknown as GraphQLDataProvider);
-      const url = await client.CreatePreAuthDownloadUrl(accountId, objectName);
+      const client = new GraphQLFileStorageClient(this.ProviderToUse as GraphQLDataProvider);
+      const url = await client.CreatePreAuthDownloadUrl(acct.ID, objectName);
       if (url) {
         window.open(url, '_blank', 'noopener');
       }
@@ -2404,32 +2528,72 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
       const item = items.find(i => i.id === id);
       if (item) item.count = n || undefined;
     };
+    const unread = this.messages.filter(m => m.direction === 'Inbound' && !m.isRead).length;
+    const escalated = this.messages.filter(m => m.statusBadge?.type === 'escalated').length;
+    const docs = this.fileRequestThreadIds.size;
+    this.unreadCount = unread;
+    this.escalatedCount = escalated;
+    this.documentCount = docs;
     // Inbox badge = unread inbound; Sent = outbound; Escalated = needs-review.
-    setCount(this.primaryNavItems, 'inbox', this.messages.filter(m => m.direction === 'Inbound' && !m.isRead).length);
+    setCount(this.primaryNavItems, 'inbox', unread);
     setCount(this.primaryNavItems, 'sent', this.messages.filter(m => m.direction === 'Outbound').length);
-    setCount(this.categoryNavItems, 'documents', this.fileRequestThreadIds.size);
+    setCount(this.categoryNavItems, 'documents', docs);
     setCount(this.categoryNavItems, 'archived', this.archivedThreadIds.size);
     setCount(this.categoryNavItems, 'trash', this.deletedThreadIds.size);
-    setCount(this.categoryNavItems, 'escalated', this.messages.filter(m => m.statusBadge?.type === 'escalated').length);
+    setCount(this.categoryNavItems, 'escalated', escalated);
   }
 
   private async loadMessages(): Promise<void> {
     this.isLoading = true;
+    this.fileRequestThreadIds = new Set<string>();
+    this.archivedThreadIds = new Set<string>();
+    this.deletedThreadIds = new Set<string>();
     try {
-      const rv = new RunView();
-      const result = await rv.RunView({
-        EntityName: 'MJ_BizApps_SecureMessaging: Secure Messages',
-        ExtraFilter: `IsSecure=1`,
-        OrderBy: 'ReceivedAt DESC',
-        MaxRows: 100,
-        ResultType: 'simple'
-      });
-      if (result.Success && result.Results) {
-        this.messages = result.Results.map(r => this.mapToMessageItem(r as Record<string, unknown>));
+      const rv = RunView.FromMetadataProvider(this.ProviderToUse);
+      // Collapse 4 independent sequential queries (messages, file-request threads, archived threads,
+      // deleted threads) into ONE batched RunViews round-trip with explicit Fields projections.
+      const [msgResult, fileReqResult, threadStatusResult] = await rv.RunViews([
+        {
+          EntityName: 'MJ_BizApps_SecureMessaging: Secure Messages',
+          ExtraFilter: 'IsSecure=1',
+          Fields: SECURE_MESSAGE_LIST_FIELDS,
+          OrderBy: 'ReceivedAt DESC',
+          MaxRows: 100,
+          ResultType: 'simple',
+        },
+        {
+          EntityName: 'MJ_BizApps_SecureMessaging: File Requests',
+          Fields: ['ThreadID'],
+          OrderBy: '__mj_CreatedAt DESC',
+          MaxRows: 500,
+          ResultType: 'simple',
+        },
+        {
+          EntityName: 'MJ_BizApps_SecureMessaging: Secure Threads',
+          ExtraFilter: `Status = 'Archived' OR IsDeleted = 1`,
+          Fields: ['ID', 'Status', 'IsDeleted'],
+          MaxRows: 1000,
+          ResultType: 'simple',
+        },
+      ]);
+
+      if (fileReqResult?.Success && fileReqResult.Results) {
+        for (const r of fileReqResult.Results as FileRequestThreadRow[]) {
+          if (r.ThreadID) this.fileRequestThreadIds.add(r.ThreadID);
+        }
+      }
+
+      if (threadStatusResult?.Success && threadStatusResult.Results) {
+        for (const r of threadStatusResult.Results as ThreadStatusRow[]) {
+          if (!r.ID) continue;
+          if (r.Status === 'Archived') this.archivedThreadIds.add(r.ID);
+          if (r.IsDeleted) this.deletedThreadIds.add(r.ID);
+        }
+      }
+
+      if (msgResult?.Success && msgResult.Results) {
+        this.messages = (msgResult.Results as CachedSecureMessageRow[]).map(r => this.mapRowToMessageItem(r));
         await this.resolvePersonNames();
-        await this.loadFileRequestThreads();
-        await this.loadArchivedThreads();
-        await this.loadDeletedThreads();
         this.buildWorkspaces();
         this.updateInboxCount();
       }
@@ -2443,72 +2607,6 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
       this.cdr.detectChanges();
       // Honor a pending focus request (deep-link or workspace→inbox jump) once data is present.
       if (this.focusThreadId) void this.tryFocusThread(this.focusThreadId);
-    }
-  }
-
-  /** Load the set of thread IDs that have at least one file request (drives the Documents nav). */
-  private async loadFileRequestThreads(): Promise<void> {
-    this.fileRequestThreadIds = new Set<string>();
-    try {
-      const rv = new RunView();
-      const result = await rv.RunView({
-        EntityName: 'MJ_BizApps_SecureMessaging: File Requests',
-        OrderBy: '__mj_CreatedAt DESC',
-        MaxRows: 500,
-        ResultType: 'simple',
-      });
-      if (result.Success && result.Results) {
-        for (const r of result.Results) {
-          const tid = (r as Record<string, unknown>)['ThreadID'] as string;
-          if (tid) this.fileRequestThreadIds.add(tid);
-        }
-      }
-    } catch (e) {
-      console.error('Failed to load file requests for Documents nav', e);
-    }
-  }
-
-  /** Load the set of thread IDs whose conversation is archived (drives the Archived nav + filtering). */
-  private async loadArchivedThreads(): Promise<void> {
-    this.archivedThreadIds = new Set<string>();
-    try {
-      const rv = new RunView();
-      const result = await rv.RunView({
-        EntityName: 'MJ_BizApps_SecureMessaging: Secure Threads',
-        ExtraFilter: `Status = 'Archived'`,
-        MaxRows: 1000,
-        ResultType: 'simple',
-      });
-      if (result.Success && result.Results) {
-        for (const r of result.Results) {
-          const tid = (r as Record<string, unknown>)['ID'] as string;
-          if (tid) this.archivedThreadIds.add(tid);
-        }
-      }
-    } catch (e) {
-      console.error('Failed to load archived threads', e);
-    }
-  }
-
-  /** Load the set of thread IDs whose conversation is soft-deleted (drives the Trash nav + filtering). */
-  private async loadDeletedThreads(): Promise<void> {
-    this.deletedThreadIds = new Set<string>();
-    try {
-      const rv = new RunView();
-      const result = await rv.RunView({
-        EntityName: 'MJ_BizApps_SecureMessaging: Secure Threads',
-        ExtraFilter: 'IsDeleted = 1',
-        MaxRows: 1000,
-        ResultType: 'simple',
-      });
-      if (result.Success && result.Results) {
-        for (const r of result.Results) {
-          const tid = (r as Record<string, unknown>)['ID'] as string;
-          if (tid) this.deletedThreadIds.add(tid);
-        }
-      }
-    } catch (e) {
-      console.error('Failed to load deleted threads', e);
     }
   }
 
@@ -2539,16 +2637,17 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
   /** Load the newest message for a single thread (for threads not in the main IsSecure list). */
   private async loadSingleThreadMessage(threadId: string): Promise<SecureMessageItem | null> {
     try {
-      const rv = new RunView();
-      const result = await rv.RunView({
+      const rv = RunView.FromMetadataProvider(this.ProviderToUse);
+      const result = await rv.RunView<CachedSecureMessageRow>({
         EntityName: 'MJ_BizApps_SecureMessaging: Secure Messages',
         ExtraFilter: `ThreadID = '${threadId.replace(/'/g, "''")}'`,
+        Fields: SECURE_MESSAGE_LIST_FIELDS,
         OrderBy: 'ReceivedAt DESC',
         MaxRows: 1,
         ResultType: 'simple',
       });
       if (result.Success && result.Results && result.Results.length > 0) {
-        return this.mapToMessageItem(result.Results[0] as Record<string, unknown>);
+        return this.mapRowToMessageItem(result.Results[0]);
       }
     } catch (e) {
       console.error('Failed to load single thread message', e);
@@ -2558,31 +2657,40 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
 
   /**
    * Resolves friendly person names from the BizAppsCommon People entity for messages
-   * that carry a PersonID. Best-effort — falls back to the sender email on failure.
+   * that carry a PersonID (RLS-safe two-step entity read with chunked ID IN clauses).
+   * Best-effort — falls back to the sender email on failure.
    */
   private async resolvePersonNames(): Promise<void> {
     const personIds = [...new Set(this.messages.map(m => m.personId).filter((id): id is string => !!id))];
     if (personIds.length === 0) return;
 
     try {
-      const rv = new RunView();
-      const result = await rv.RunView<mjBizAppsCommonPersonEntity>({
-        EntityName: 'MJ_BizApps_Common: People',
-        ExtraFilter: `ID IN (${this.inList(personIds)})`,
-        ResultType: 'simple',
-      });
-      if (result.Success && result.Results) {
-        const nameById = new Map<string, string>();
-        for (const p of result.Results) {
+      const rv = RunView.FromMetadataProvider(this.ProviderToUse);
+      const chunks: string[][] = [];
+      for (let i = 0; i < personIds.length; i += PERSON_IN_CLAUSE_CHUNK_SIZE) {
+        chunks.push(personIds.slice(i, i + PERSON_IN_CLAUSE_CHUNK_SIZE));
+      }
+      const batchResults = await rv.RunViews(
+        chunks.map(chunk => ({
+          EntityName: 'MJ_BizApps_Common: People',
+          ExtraFilter: `ID IN (${this.inList(chunk)})`,
+          Fields: ['ID', 'DisplayName', 'FirstName', 'LastName', 'Email'],
+          ResultType: 'simple' as const,
+        }))
+      );
+      const nameById = new Map<string, string>();
+      for (const result of batchResults) {
+        if (!result.Success || !result.Results) continue;
+        for (const p of result.Results as PersonNameRow[]) {
           const display = p.DisplayName
             || [p.FirstName, p.LastName].filter(Boolean).join(' ').trim()
             || (p.Email ?? '');
           if (display) nameById.set(p.ID, display);
         }
-        for (const m of this.messages) {
-          if (m.personId && nameById.has(m.personId)) {
-            m.senderName = nameById.get(m.personId)!;
-          }
+      }
+      for (const m of this.messages) {
+        if (m.personId && nameById.has(m.personId)) {
+          m.senderName = nameById.get(m.personId)!;
         }
       }
     } catch (e) {
@@ -2610,27 +2718,62 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
     return m.personId || m.senderEmail || 'unknown';
   }
 
-  private mapToMessageItem(r: Record<string, unknown>): SecureMessageItem {
-    const content = (r['Content'] as string) ?? '';
-    const personId = (r['PersonID'] as string) || undefined;
-    const status = (r['Status'] as string) ?? '';
-    const direction = (r['Direction'] as string) ?? 'Inbound';
+  statusBadgeTone(type: StatusBadge['type']): string {
+    switch (type) {
+      case 'escalated':
+        return 'warning';
+      case 'delivered':
+        return 'success';
+      case 'new':
+      case 'replied':
+        return 'info';
+      default:
+        return 'neutral';
+    }
+  }
+
+  private stripMarkdownPreservingLines(content: string): string {
+    return (content || '')
+      .replace(/<[^>]*>/g, '')
+      .replace(/```[^\n]*\n?([\s\S]*?)```/g, '$1')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+      .replace(/^\s{0,3}>\s?/gm, '')
+      .replace(/(\*\*|__)(.*?)\1/g, '$2')
+      .replace(/(\*|_)(.*?)\1/g, '$2')
+      .trim();
+  }
+
+  private stripMarkdownPreview(content: string): string {
+    return this.stripMarkdownPreservingLines(content)
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  private mapRowToMessageItem(r: CachedSecureMessageRow): SecureMessageItem {
+    const content = r.Content ?? '';
+    const personId = r.PersonID || undefined;
+    const status = r.Status ?? '';
+    const direction = r.Direction ?? 'Inbound';
+    const plainBody = this.stripMarkdownPreservingLines(content);
     return {
-      id: r['ID'] as string,
-      senderName: (r['Sender'] as string) ?? 'Unknown',
-      senderEmail: (r['Sender'] as string) ?? '',
+      id: r.ID,
+      senderName: r.Sender ?? 'Unknown',
+      senderEmail: r.Sender ?? '',
       personId,
-      subject: (r['Subject'] as string) ?? '(no subject)',
-      preview: content.replace(/<[^>]*>/g, '').substring(0, 120),
-      bodyText: content,
-      receivedAt: new Date(r['ReceivedAt'] as string),
+      subject: r.Subject ?? '(no subject)',
+      preview: this.stripMarkdownPreview(content).substring(0, 120),
+      bodyText: plainBody,
+      receivedAt: r.ReceivedAt instanceof Date ? r.ReceivedAt : new Date(r.ReceivedAt),
       isRead: status === 'Read' || status === 'Replied' || direction === 'Outbound',
-      isStarred: !!(r['IsStarred']),
-      isSecure: !!(r['IsSecure']),
+      isStarred: Boolean(r.IsStarred),
+      isSecure: Boolean(r.IsSecure),
       statusBadge: this.resolveStatusBadge(status, direction),
       attachmentCount: 0,
       attachments: [],
-      threadId: r['ThreadID'] as string,
+      threadId: r.ThreadID,
       direction: direction === 'Outbound' ? 'Outbound' : 'Inbound',
     };
   }

@@ -1,7 +1,12 @@
 {
   "extends": "../../tsconfig.angular.json",
   "compilerOptions": {
-    "outDir": "./dist"
+    "outDir": "./dist",
+    "paths": {
+      "@mj-biz-apps/secure-messaging-entities": ["../Entities/dist/index.d.ts"],
+      "@mj-biz-apps/secure-messaging-core": ["../Core/dist/index.d.ts"]
+    }
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts"],
+  "exclude": ["src/__tests__/**", "**/*.spec.ts", "**/*.test.ts", "vitest.config.ts"]
 }

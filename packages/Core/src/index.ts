@@ -7,9 +7,13 @@ export { getMessageStore, setMessageStore, OwnedMessageStore, ChannelMessageStor
 export type { MessageStore, SecureMessageView, CreateMessageInput, CreateMessageResult, CreateOutboundMessageInput, ImportMessagesInput, ImportMessagesResult, MessageNotifier, MessageNotification } from './stores/index.js';
 
 // File/artifact store (bytes in MJ Files, wrapped as MJ Artifacts)
-export { ArtifactFileStore, getFileStore, MAX_FILE_BYTES } from './stores/ArtifactFileStore.js';
+export { ArtifactFileStore, getFileStore, MAX_FILE_BYTES, sanitizeFilename } from './stores/ArtifactFileStore.js';
 export type { StoreFileInput, StoreFileContext, StoredFile } from './stores/ArtifactFileStore.js';
 
 // Config (message backend selection, etc.)
 export { getSecureMessagingConfig, setSecureMessagingConfig, loadSecureMessagingConfig } from './config.js';
 export type { SecureMessagingConfig, MessageBackend } from './config.js';
+
+// Strict participant-only record access policy helpers
+export { CanCallerAccessSecureThread, CanCallerAccessPortalSession, CanCallerAccessPortalMagicLink } from './security/SecureMessagingAccessPolicy.js';
+export type { SecureThreadAccessRecord, PortalSessionAccessRecord, PortalMagicLinkAccessRecord, EffectiveCallerIdentity } from './security/SecureMessagingAccessPolicy.js';

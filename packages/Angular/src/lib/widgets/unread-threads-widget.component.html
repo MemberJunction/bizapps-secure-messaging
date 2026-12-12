@@ -1,0 +1,141 @@
+<mj-surface
+  class="sm-utw-surface"
+  Level="bare"
+  [Frameless]="true"
+  Padding="none"
+  [attr.data-compact]="IsCompactSurface ? 'true' : 'false'"
+  aria-label="Secure Messaging Unread Threads">
+  <mj-card class="sm-utw-card" Level="elevated" Elevation="sm" Padding="md" Gap="sm">
+    <div mjCardHeader class="sm-utw-header">
+      <div class="sm-utw-title-group">
+        <mj-icon
+          Name="info"
+          Size="sm"
+          [Tone]="UnreadThreadCount > 0 ? 'warning' : 'info'"
+          [Decorative]="true" />
+        <span class="sm-utw-title">Unread Threads</span>
+        <mj-badge
+          [Tone]="UnreadThreadCount > 0 ? 'warning' : 'success'"
+          Variant="subtle"
+          Size="xs"
+          Pill>
+          {{ UnreadThreadCount }} unread
+        </mj-badge>
+      </div>
+      <div class="sm-utw-controls">
+        <mj-badge
+          [Tone]="EffectiveShowOnlyUnread ? 'info' : 'neutral'"
+          [Variant]="EffectiveShowOnlyUnread ? 'solid' : 'outline'"
+          Size="xs"
+          Pill
+          [Interactive]="true"
+          AriaLabel="Show unread threads only"
+          (Activated)="SetShowOnlyUnread(true)">
+          Unread
+        </mj-badge>
+        <mj-badge
+          [Tone]="!EffectiveShowOnlyUnread ? 'info' : 'neutral'"
+          [Variant]="!EffectiveShowOnlyUnread ? 'solid' : 'outline'"
+          Size="xs"
+          Pill
+          [Interactive]="true"
+          AriaLabel="Show all active threads"
+          (Activated)="SetShowOnlyUnread(false)">
+          All active
+        </mj-badge>
+      </div>
+    </div>
+
+    <div mjCardBody class="sm-utw-body">
+      <div class="sm-utw-kpi-row">
+        <mj-stat-tile
+          class="sm-utw-stat"
+          Label="Unread Threads"
+          [Value]="UnreadThreadCount"
+          [IconName]="UnreadThreadCount > 0 ? 'alert-triangle' : 'check'"
+          [IconTone]="UnreadThreadCount > 0 ? 'warning' : 'success'"
+          [Tone]="UnreadThreadCount > 0 ? 'warning' : 'success'"
+          Size="sm"
+          Level="sunken"
+          Padding="sm"
+          [BadgeText]="TotalUnreadMessages + ' msgs'"
+          [BadgeTone]="TotalUnreadMessages > 0 ? 'warning' : 'neutral'"
+          BadgeVariant="subtle" />
+        <mj-metric
+          class="sm-utw-metric"
+          Label="Active Threads"
+          [Value]="ActiveThreadCount"
+          Size="sm"
+          Density="sm"
+          Tone="info" />
+      </div>
+
+      @if (IsLoading) {
+        <mj-card Level="sunken" Padding="sm" Gap="none">
+          <mj-row Density="sm" [Interactive]="false">
+            <span mjRowLeading aria-hidden="true">
+              <mj-icon Name="activity" Size="sm" Tone="info" [Decorative]="true" />
+            </span>
+            <span mjRowContent class="sm-utw-muted">Loading unread secure threads...</span>
+          </mj-row>
+        </mj-card>
+      } @else if (ErrorMessage) {
+        <mj-card Level="sunken" Padding="sm" Gap="none" Tone="error">
+          <mj-row Density="sm" [Interactive]="false">
+            <span mjRowLeading aria-hidden="true">
+              <mj-icon Name="alert-triangle" Size="sm" Tone="error" [Decorative]="true" />
+            </span>
+            <span mjRowContent>{{ ErrorMessage }}</span>
+          </mj-row>
+        </mj-card>
+      } @else if (VisibleThreads.length > 0) {
+        <div class="sm-utw-list" role="list">
+          @for (thread of VisibleThreads; track thread.ID) {
+            <mj-row
+              class="sm-utw-row"
+              [Density]="IsCompactSurface ? 'sm' : 'md'"
+              [Interactive]="true"
+              (AfterSelect)="OnOpenThread(thread)">
+              <span mjRowLeading aria-hidden="true">
+                <mj-icon
+                  [Name]="thread.UnreadMessageCount > 0 ? 'info' : 'check'"
+                  Size="sm"
+                  [Tone]="thread.Tone"
+                  [Decorative]="true" />
+              </span>
+              <span mjRowContent class="sm-utw-row-content">
+                <span class="sm-utw-row-subject">{{ thread.Subject }}</span>
+                <span class="sm-utw-row-preview">
+                  {{ thread.SenderName }}@if (thread.Preview) { &middot; {{ thread.Preview }} }
+                </span>
+              </span>
+              <span mjRowTrailing class="sm-utw-row-trailing">
+                @if (thread.RelativeTime) {
+                  <span class="sm-utw-row-time">{{ thread.RelativeTime }}</span>
+                }
+                <mj-badge [Tone]="thread.Tone" Variant="subtle" Size="xs" Pill>
+                  {{ thread.BadgeLabel }}
+                </mj-badge>
+              </span>
+            </mj-row>
+          }
+        </div>
+      } @else {
+        <mj-card Level="sunken" Padding="md" Gap="none">
+          <mj-row Density="sm" [Interactive]="false">
+            <span mjRowLeading aria-hidden="true">
+              <mj-icon Name="check" Size="sm" Tone="success" [Decorative]="true" />
+            </span>
+            <span mjRowContent class="sm-utw-muted">
+              @if (EffectiveShowOnlyUnread) {
+                All caught up &mdash; no unread secure threads.
+              } @else {
+                No active secure threads found.
+              }
+            </span>
+          </mj-row>
+        </mj-card>
+      }
+    </div>
+  </mj-card>
+</mj-surface>

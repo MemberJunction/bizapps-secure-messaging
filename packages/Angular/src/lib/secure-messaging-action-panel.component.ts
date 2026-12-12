@@ -1,7 +1,27 @@
-import { Component, EventEmitter, Input, OnInit, Output, ChangeDetectorRef } from '@angular/core';
-import { Metadata, RunView } from '@memberjunction/core';
+import { Component, EventEmitter, Inject, Input, OnInit, Output, ChangeDetectorRef } from '@angular/core';
+import { IMetadataProvider, Metadata, RunView } from '@memberjunction/core';
 import { GraphQLDataProvider, GraphQLActionClient } from '@memberjunction/graphql-dataprovider';
+import {
+  mjBizAppsSecureMessagingFileRequestEntity,
+  SecureMessagingEngineBase,
+} from '@mj-biz-apps/secure-messaging-entities';
 import { PlacedField } from './secure-messaging-field-placer.component';
+
+interface SignaturePlacementFieldPayload {
+  type: PlacedField['type'];
+  page: number;
+  xPercent: number;
+  yPercent: number;
+  pageWidthPt: number;
+  pageHeightPt: number;
+  required: boolean;
+}
+
+interface SignatureRecipientPayload {
+  email: string;
+  name?: string;
+  fields?: SignaturePlacementFieldPayload[];
+}
 
 /**
  * Shared action panel for staff-initiated thread actions: requesting files from the contact,
@@ -20,15 +40,17 @@ import { PlacedField } from './secure-messaging-field-placer.component';
   standalone: false,
   selector: 'mj-secure-messaging-action-panel',
   template: `
-<div class="action-panel">
-  <div class="action-panel-header">
-    <i [class]="mode === 'request' ? 'fa-solid fa-folder-plus' : 'fa-solid fa-file-signature'"></i>
+<mj-surface class="action-panel-surface" Level="bare" [Frameless]="true" Padding="none">
+<mj-card class="action-panel" Level="elevated" Elevation="sm" Padding="md" Gap="sm">
+  <div mjCardHeader class="action-panel-header">
+    <i [class]="mode === 'request' ? 'fa-solid fa-folder-plus' : 'fa-solid fa-file-signature'" aria-hidden="true"></i>
     <span>{{ mode === 'request' ? 'Request files from contact' : 'Send a document for signature' }}</span>
-    <button class="action-panel-close" title="Cancel" (click)="cancel.emit()">
-      <i class="fa-solid fa-xmark"></i>
+    <button class="action-panel-close" type="button" title="Cancel" aria-label="Cancel" (click)="cancel.emit()">
+      <i class="fa-solid fa-xmark" aria-hidden="true"></i>
     </button>
   </div>
 
+  <div mjCardBody class="action-panel-body">
   <input class="action-panel-input" type="text" [(ngModel)]="title"
     [placeholder]="mode === 'request' ? 'What files do you need? (title)' : 'Document title'">
 
@@ -46,7 +68,10 @@ import { PlacedField } from './secure-messaging-field-placer.component';
         }
       </select>
     } @else {
-      <div class="action-panel-hint">No active signature accounts are configured. Add one in MJ: Signature Accounts.</div>
+      <div class="action-panel-hint">
+        <mj-icon Name="info" Size="xs" Tone="warning" [Decorative]="true" />
+        <span>No active signature accounts are configured. Add one in MJ: Signature Accounts.</span>
+      </div>
     }
     <label class="action-panel-label">Document to sign</label>
     <!-- Pick a document; its bytes are sent inline (base64) straight to the signature provider
@@ -55,16 +80,20 @@ import { PlacedField } from './secure-messaging-field-placer.component';
       <input #sigFileInput type="file" class="action-panel-file-input"
         accept=".pdf,.docx,.doc" (change)="onSignatureFileChosen($event)">
       @if (pickedDoc) {
-        <div class="action-panel-doc">
-          <i class="fa-solid fa-file-lines"></i>
-          <span class="action-panel-doc-name">{{ pickedDoc.filename }}</span>
-          <button class="action-panel-doc-remove" type="button" title="Remove" (click)="pickedDoc = null">
-            <i class="fa-solid fa-xmark"></i>
-          </button>
-        </div>
+        <mj-row class="action-panel-doc" Density="sm" [Interactive]="false">
+          <span mjRowLeading class="action-panel-doc-icon" aria-hidden="true">
+            <i class="fa-solid fa-file-lines"></i>
+          </span>
+          <span mjRowContent class="action-panel-doc-name">{{ pickedDoc.filename }}</span>
+          <span mjRowTrailing>
+            <button class="action-panel-doc-remove" type="button" title="Remove" aria-label="Remove document" (click)="pickedDoc = null">
+              <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+          </span>
+        </mj-row>
       } @else {
         <button class="action-panel-upload-btn" type="button" (click)="sigFileInput.click()">
-          <i class="fa-solid fa-paperclip"></i> Choose a document
+          <i class="fa-solid fa-paperclip" aria-hidden="true"></i> Choose a document
         </button>
       }
     </div>
@@ -76,34 +105,42 @@ import { PlacedField } from './secure-messaging-field-placer.component';
       <label class="action-panel-label">Signing fields</label>
       <div class="action-panel-place">
         <button class="action-panel-place-btn" type="button" (click)="openPlacer()">
-          <i class="fa-solid fa-hand-pointer"></i>
+          <i class="fa-solid fa-hand-pointer" aria-hidden="true"></i>
           {{ placedFields.length > 0 ? 'Edit field placement' : 'Place fields on document' }}
         </button>
         @if (placedFields.length > 0) {
-          <span class="action-panel-place-count">
-            <i class="fa-solid fa-circle-check"></i>
+          <mj-badge class="action-panel-place-count" Tone="success" Variant="subtle" Size="sm" Pill Icon="check">
             {{ placedFields.length }} field{{ placedFields.length === 1 ? '' : 's' }} placed
-          </span>
+          </mj-badge>
         }
       </div>
       <div class="action-panel-hint">
-        Drop where the contact should sign. If you place no fields, the provider chooses a default location.
+        <mj-icon Name="info" Size="xs" Tone="neutral" [Decorative]="true" />
+        <span>Drop where the contact should sign. If you place no fields, the provider chooses a default location.</span>
       </div>
     }
   }
 
   @if (error) {
-    <div class="action-panel-error">{{ error }}</div>
+    <div class="action-panel-error">
+      <mj-icon Name="alert-triangle" Size="sm" Tone="error" [Decorative]="true" />
+      <span>{{ error }}</span>
+    </div>
   }
   @if (success) {
-    <div class="action-panel-success"><i class="fa-solid fa-circle-check"></i> {{ success }}</div>
+    <div class="action-panel-success">
+      <mj-icon Name="check" Size="sm" Tone="success" [Decorative]="true" />
+      <span>{{ success }}</span>
+    </div>
   }
-  <div class="action-panel-footer">
-    <button class="action-panel-submit" [disabled]="!canSubmit()" (click)="submit()">
+  </div>
+  <div mjCardFooter class="action-panel-footer">
+    <button class="action-panel-submit" type="button" [disabled]="!canSubmit()" (click)="submit()">
       {{ submitting ? 'Working…' : (mode === 'request' ? 'Send request' : 'Create & send') }}
     </button>
   </div>
-</div>
+</mj-card>
+</mj-surface>
 
 @if (showPlacer && pickedDoc) {
   <mj-secure-messaging-field-placer
@@ -115,12 +152,11 @@ import { PlacedField } from './secure-messaging-field-placer.component';
 }
 `,
   styles: [`
+.action-panel-surface {
+  display: block;
+}
 .action-panel {
   margin: 12px 0;
-  padding: 14px;
-  border: 1px solid var(--mj-border-default);
-  border-radius: var(--mat-sys-corner-medium, 12px);
-  background: var(--mj-bg-surface-card);
 }
 .action-panel-header {
   display: flex;
@@ -128,8 +164,12 @@ import { PlacedField } from './secure-messaging-field-placer.component';
   gap: 8px;
   font-weight: 600;
   font-size: 13px;
-  margin-bottom: 10px;
   color: var(--mj-text-primary);
+}
+.action-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 .action-panel-close {
   margin-left: auto;
@@ -145,7 +185,7 @@ import { PlacedField } from './secure-messaging-field-placer.component';
   margin-bottom: 8px;
   padding: 8px 10px;
   border: 1px solid var(--mj-border-default);
-  border-radius: var(--mat-sys-corner-small, 8px);
+  border-radius: var(--mj-radius-control, 8px);
   background: var(--mj-bg-surface);
   color: var(--mj-text-primary);
   font-family: inherit;
@@ -166,6 +206,9 @@ import { PlacedField } from './secure-messaging-field-placer.component';
   margin-bottom: 4px;
 }
 .action-panel-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 12px;
   color: var(--mj-text-muted);
   margin-bottom: 8px;
@@ -178,10 +221,6 @@ import { PlacedField } from './secure-messaging-field-placer.component';
   background: var(--mj-bg-surface); color: var(--mj-brand-primary); cursor: pointer;
 }
 .action-panel-place-btn:hover { background: color-mix(in srgb, var(--mj-brand-primary) 10%, var(--mj-bg-surface)); }
-.action-panel-place-count {
-  display: inline-flex; align-items: center; gap: 5px;
-  font-size: 12px; font-weight: 600; color: var(--mj-status-success-text);
-}
 .action-panel-file-input { display: none; }
 .action-panel-upload { margin: 6px 0 10px; }
 .action-panel-upload-btn {
@@ -198,16 +237,15 @@ import { PlacedField } from './secure-messaging-field-placer.component';
 }
 .action-panel-upload-btn:hover { border-color: var(--mj-brand-primary); color: var(--mj-brand-primary); }
 .action-panel-doc {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border: 1px solid var(--mj-border-default);
-  border-radius: 6px;
-  background: var(--mj-bg-surface-sunken);
+  --mj-row-bg: var(--mj-bg-surface-sunken);
+  --mj-row-border: var(--mj-border-default);
+  --mj-row-radius: var(--mj-radius-control, 6px);
+  --mj-row-padding-block: 6px;
+  --mj-row-padding-inline: 12px;
   font-size: 13px;
   color: var(--mj-text-primary);
 }
+.action-panel-doc-icon { color: var(--mj-brand-primary); }
 .action-panel-doc-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .action-panel-doc-remove {
   border: none; background: transparent; cursor: pointer;
@@ -215,6 +253,9 @@ import { PlacedField } from './secure-messaging-field-placer.component';
 }
 .action-panel-doc-remove:hover { color: var(--mj-status-error-text); }
 .action-panel-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 12px;
   color: var(--mj-status-error-text);
   margin-bottom: 8px;
@@ -231,11 +272,12 @@ import { PlacedField } from './secure-messaging-field-placer.component';
 .action-panel-footer {
   display: flex;
   justify-content: flex-end;
+  padding-top: 8px;
 }
 .action-panel-submit {
   padding: 7px 16px;
   border: none;
-  border-radius: var(--mat-sys-corner-small, 8px);
+  border-radius: var(--mj-radius-control, 8px);
   background: var(--mj-brand-primary);
   color: var(--mj-brand-on-primary);
   font-family: inherit;
@@ -258,6 +300,13 @@ export class SecureMessagingActionPanelComponent implements OnInit {
   @Input() contactEmail = '';
   /** The contact's display name — shown as the signer's name in the signing ceremony/emails. */
   @Input() contactName = '';
+  /** Optional metadata provider override for multi-provider Angular hosts. */
+  @Input() Provider: IMetadataProvider | null = null;
+
+  /** Active metadata provider (explicit `@Input() Provider` or default global provider). */
+  public get ProviderToUse(): IMetadataProvider {
+    return this.Provider ?? Metadata.Provider;
+  }
 
   /** Emitted after a successful create/send. */
   @Output() done = new EventEmitter<void>();
@@ -281,7 +330,7 @@ export class SecureMessagingActionPanelComponent implements OnInit {
   /** Fields the staffer placed on the document via the placer — sent as coordinate placement. */
   placedFields: PlacedField[] = [];
 
-  constructor(private cdr: ChangeDetectorRef) {}
+  constructor(@Inject(ChangeDetectorRef) private cdr: ChangeDetectorRef) {}
 
   ngOnInit(): void {
     if (this.mode === 'signature') {
@@ -311,14 +360,15 @@ export class SecureMessagingActionPanelComponent implements OnInit {
       }
 
       if (this.mode === 'request') {
-        const md = new Metadata();
-        const entity = await md.GetEntityObject('MJ_BizApps_SecureMessaging: File Requests');
+        const entity = await this.ProviderToUse.GetEntityObject<mjBizAppsSecureMessagingFileRequestEntity>(
+          'MJ_BizApps_SecureMessaging: File Requests'
+        );
         entity.NewRecord();
-        entity.Set('PortalSessionID', sessionId);
-        entity.Set('ThreadID', this.threadId);
-        entity.Set('Title', title);
-        entity.Set('Status', 'Pending');
-        if (this.instructions.trim()) entity.Set('Instructions', this.instructions.trim());
+        entity.PortalSessionID = sessionId;
+        entity.ThreadID = this.threadId;
+        entity.Title = title;
+        entity.Status = 'Pending';
+        if (this.instructions.trim()) entity.Instructions = this.instructions.trim();
         if (!(await entity.Save())) {
           this.error = entity.LatestResult?.Message || 'Failed to create file request.';
           return;
@@ -336,7 +386,7 @@ export class SecureMessagingActionPanelComponent implements OnInit {
           this.error = 'The signature action is not available in this environment.';
           return;
         }
-        const portalSessionsEntityId = new Metadata().Entities.find(
+        const portalSessionsEntityId = this.ProviderToUse.Entities.find(
           e => e.Name === 'MJ_BizApps_SecureMessaging: Portal Sessions'
         )?.ID;
 
@@ -344,10 +394,10 @@ export class SecureMessagingActionPanelComponent implements OnInit {
         // position + the page's true point dimensions, so the provider positions it exactly on the
         // uploaded document. Name the signer so DocuSign shows a real name (not the raw email). When
         // no fields were placed, we send none and the provider applies its own default location.
-        const recipient: Record<string, unknown> = { email: this.contactEmail };
-        if (this.contactName.trim()) recipient['name'] = this.contactName.trim();
+        const recipient: SignatureRecipientPayload = { email: this.contactEmail };
+        if (this.contactName.trim()) recipient.name = this.contactName.trim();
         if (this.placedFields.length > 0) {
-          recipient['fields'] = this.placedFields.map(f => ({
+          recipient.fields = this.placedFields.map(f => ({
             type: f.type,
             page: f.page,
             xPercent: f.xPercent,
@@ -358,7 +408,7 @@ export class SecureMessagingActionPanelComponent implements OnInit {
           }));
         }
 
-        const client = new GraphQLActionClient(Metadata.Provider as unknown as GraphQLDataProvider);
+        const client = new GraphQLActionClient(this.ProviderToUse as GraphQLDataProvider);
         const result = await client.RunAction(actionId, [
           { Name: 'SignatureAccountID', Value: this.selectedAccountId, Type: 'Input' },
           { Name: 'Title', Value: title, Type: 'Input' },
@@ -375,6 +425,7 @@ export class SecureMessagingActionPanelComponent implements OnInit {
           return;
         }
       }
+      SecureMessagingEngineBase.Instance.InvalidateThread(this.threadId);
       // Show a brief confirmation before the host closes the panel, so success is never ambiguous.
       this.success = this.mode === 'request' ? 'File request sent to the contact.' : 'Document sent for signature.';
       this.submitting = false;
@@ -390,21 +441,11 @@ export class SecureMessagingActionPanelComponent implements OnInit {
     }
   }
 
-  /** Load active signature accounts (provider + credentials) for the account picker. */
+  /** Load active signature accounts via SecureMessagingEngineBase (cached, CacheLocal: false). */
   private async loadSignatureAccounts(): Promise<void> {
     try {
-      const rv = new RunView();
-      const res = await rv.RunView({
-        EntityName: 'MJ: Signature Accounts',
-        ExtraFilter: 'IsActive = 1',
-        OrderBy: 'IsDefault DESC, Name ASC',
-        ResultType: 'simple',
-      });
-      if (!res.Success) return;
-      this.signatureAccounts = (res.Results as Record<string, unknown>[]).map(r => ({
-        id: String(r['ID']),
-        label: `${r['Name']}${r['SignatureProvider'] ? ' (' + r['SignatureProvider'] + ')' : ''}`,
-      }));
+      await SecureMessagingEngineBase.Instance.Config(false, undefined, this.ProviderToUse);
+      this.signatureAccounts = SecureMessagingEngineBase.Instance.GetActiveSignatureAccountOptions();
       this.selectedAccountId = this.signatureAccounts[0]?.id ?? '';
       this.cdr.detectChanges();
     } catch (e) {
@@ -459,17 +500,9 @@ export class SecureMessagingActionPanelComponent implements OnInit {
     this.cdr.detectChanges();
   }
 
-  /** Resolve an Action's ID by name (RunView on MJ: Actions). */
+  /** Resolve an Action's ID by name via SecureMessagingEngineBase's cached action lookup. */
   private async resolveActionId(name: string): Promise<string | null> {
-    const rv = new RunView();
-    const res = await rv.RunView({
-      EntityName: 'MJ: Actions',
-      ExtraFilter: `Name = '${name.replace(/'/g, "''")}'`,
-      MaxRows: 1,
-      ResultType: 'simple',
-    });
-    if (!res.Success || res.Results.length === 0) return null;
-    return String((res.Results as Record<string, unknown>[])[0].ID);
+    return SecureMessagingEngineBase.Instance.ResolveActionId(name, undefined, this.ProviderToUse);
   }
 
   /**
@@ -477,27 +510,27 @@ export class SecureMessagingActionPanelComponent implements OnInit {
    * so resolve the thread's contact first, then that contact's newest active session.
    */
   private async resolvePortalSessionId(threadId: string): Promise<string | null> {
-    const rv = new RunView();
-    const threadRes = await rv.RunView({
+    const rv = RunView.FromMetadataProvider(this.ProviderToUse);
+    const threadRes = await rv.RunView<{ ID: string; ContactID: string }>({
       EntityName: 'MJ_BizApps_SecureMessaging: Secure Threads',
       ExtraFilter: `ID = '${threadId.replace(/'/g, "''")}'`,
       Fields: ['ID', 'ContactID'],
       MaxRows: 1,
       ResultType: 'simple',
     });
-    const thread = threadRes.Success ? (threadRes.Results?.[0] as Record<string, unknown> | undefined) : undefined;
-    if (!thread) return null;
-    const contactId = String(thread['ContactID']);
+    const thread = threadRes.Success ? threadRes.Results?.[0] : undefined;
+    if (!thread?.ContactID) return null;
 
-    const sessRes = await rv.RunView({
+    const sessRes = await rv.RunView<{ ID: string }>({
       EntityName: 'MJ_BizApps_SecureMessaging: Portal Sessions',
-      ExtraFilter: `ContactID = '${contactId.replace(/'/g, "''")}' AND Status = 'Active'`,
+      ExtraFilter: `ContactID = '${thread.ContactID.replace(/'/g, "''")}' AND Status = 'Active'`,
+      Fields: ['ID'],
       OrderBy: 'LastAccessedAt DESC',
       MaxRows: 1,
       ResultType: 'simple',
     });
     if (sessRes.Success && sessRes.Results && sessRes.Results.length > 0) {
-      return (sessRes.Results[0] as Record<string, unknown>)['ID'] as string;
+      return sessRes.Results[0].ID;
     }
     return null;
   }
