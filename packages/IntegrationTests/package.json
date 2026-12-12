@@ -17,19 +17,19 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@mj-biz-apps/common-entities": "^5.30.0",
+    "@mj-biz-apps/common-entities": "^7.0.0",
     "@mj-biz-apps/secure-messaging-core": "6.3.0-edge.1",
     "@mj-biz-apps/secure-messaging-entities": "6.3.0-edge.1",
     "@mj-biz-apps/secure-messaging-server": "6.3.0-edge.1"
   },
   "peerDependencies": {
-    "@memberjunction/core": "^6.3.0-edge.1",
-    "@memberjunction/core-entities": "^6.3.0-edge.1",
-    "@memberjunction/global": "^6.3.0-edge.1",
-    "@memberjunction/testing-integration": "^6.3.0-edge.1"
+    "@memberjunction/core": ">=6.3.0-edge.4 <6.4.0",
+    "@memberjunction/core-entities": ">=6.3.0-edge.4 <6.4.0",
+    "@memberjunction/global": ">=6.3.0-edge.4 <6.4.0",
+    "@memberjunction/testing-integration": ">=6.3.0-edge.4 <6.4.0"
   },
   "devDependencies": {
-    "@memberjunction/core-entities": "6.3.0-edge.1",
+    "@memberjunction/core-entities": ">=6.3.0-edge.4 <6.4.0",
     "@types/node": "^22.10.2",
     "tsc-alias": "^1.8.16",
     "typescript": "^5.9.3",

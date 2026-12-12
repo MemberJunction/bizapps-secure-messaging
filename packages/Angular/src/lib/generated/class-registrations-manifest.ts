@@ -11,18 +11,40 @@
 
 /* eslint-disable @typescript-eslint/no-unused-vars */
 
-// @mj-biz-apps/common-entities (10 classes)
+// @mj-biz-apps/common-entities (32 classes)
 import {
+    CompanySenderIdentityEntity,
+    PersonEntity,
+    mjBizAppsCommonActivityEntity,
+    mjBizAppsCommonActivityFileEntity,
+    mjBizAppsCommonActivityLinkEntity,
+    mjBizAppsCommonActivitySyncConnectionEntity,
+    mjBizAppsCommonActivitySyncConnectionRuleSetEntity,
+    mjBizAppsCommonActivitySyncExclusionEntity,
+    mjBizAppsCommonActivitySyncExtensionEntity,
+    mjBizAppsCommonActivitySyncProviderTypeEntity,
+    mjBizAppsCommonActivitySyncRuleEntity,
+    mjBizAppsCommonActivitySyncRuleSetEntity,
+    mjBizAppsCommonActivitySyncRunDetailEntity,
+    mjBizAppsCommonActivitySyncRunEntity,
+    mjBizAppsCommonActivityTypeEntity,
     mjBizAppsCommonAddressEntity,
     mjBizAppsCommonAddressLinkEntity,
     mjBizAppsCommonAddressTypeEntity,
+    mjBizAppsCommonCompanySenderIdentityEntity,
+    mjBizAppsCommonConsentPurposeEntity,
+    mjBizAppsCommonContactMethodConsentEntity,
+    mjBizAppsCommonContactMethodConsentHistoryEntity,
     mjBizAppsCommonContactMethodEntity,
     mjBizAppsCommonContactTypeEntity,
+    mjBizAppsCommonJobFunctionEntity,
     mjBizAppsCommonOrganizationEntity,
     mjBizAppsCommonOrganizationTypeEntity,
     mjBizAppsCommonPersonEntity,
+    mjBizAppsCommonPersonJobFunctionEntity,
     mjBizAppsCommonRelationshipEntity,
     mjBizAppsCommonRelationshipTypeEntity,
+    mjBizAppsCommonSeniorityLevelEntity,
 } from '@mj-biz-apps/common-entities';
 
 // @mj-biz-apps/secure-messaging-entities (6 classes)
@@ -44,16 +66,38 @@ import {
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const CLASS_REGISTRATIONS_0: any[] = [
+    CompanySenderIdentityEntity,
+    PersonEntity,
+    mjBizAppsCommonActivityEntity,
+    mjBizAppsCommonActivityFileEntity,
+    mjBizAppsCommonActivityLinkEntity,
+    mjBizAppsCommonActivitySyncConnectionEntity,
+    mjBizAppsCommonActivitySyncConnectionRuleSetEntity,
+    mjBizAppsCommonActivitySyncExclusionEntity,
+    mjBizAppsCommonActivitySyncExtensionEntity,
+    mjBizAppsCommonActivitySyncProviderTypeEntity,
+    mjBizAppsCommonActivitySyncRuleEntity,
+    mjBizAppsCommonActivitySyncRuleSetEntity,
+    mjBizAppsCommonActivitySyncRunDetailEntity,
+    mjBizAppsCommonActivitySyncRunEntity,
+    mjBizAppsCommonActivityTypeEntity,
     mjBizAppsCommonAddressEntity,
     mjBizAppsCommonAddressLinkEntity,
     mjBizAppsCommonAddressTypeEntity,
+    mjBizAppsCommonCompanySenderIdentityEntity,
+    mjBizAppsCommonConsentPurposeEntity,
+    mjBizAppsCommonContactMethodConsentEntity,
+    mjBizAppsCommonContactMethodConsentHistoryEntity,
     mjBizAppsCommonContactMethodEntity,
     mjBizAppsCommonContactTypeEntity,
+    mjBizAppsCommonJobFunctionEntity,
     mjBizAppsCommonOrganizationEntity,
     mjBizAppsCommonOrganizationTypeEntity,
     mjBizAppsCommonPersonEntity,
+    mjBizAppsCommonPersonJobFunctionEntity,
     mjBizAppsCommonRelationshipEntity,
     mjBizAppsCommonRelationshipTypeEntity,
+    mjBizAppsCommonSeniorityLevelEntity,
     mjBizAppsSecureMessagingFileRequestEntity,
     mjBizAppsSecureMessagingMessageFileEntity,
     mjBizAppsSecureMessagingPortalMagicLinkEntity,
@@ -71,7 +115,7 @@ export const CLASS_REGISTRATIONS: any[] = [
 export const CLASS_REGISTRATIONS_MANIFEST_LOADED = true;
 
 /** Total @RegisterClass decorated classes discovered in dependency tree */
-export const CLASS_REGISTRATIONS_COUNT = 16;
+export const CLASS_REGISTRATIONS_COUNT = 38;
 
 /** Packages imported by this manifest */
 export const CLASS_REGISTRATIONS_PACKAGES = [
