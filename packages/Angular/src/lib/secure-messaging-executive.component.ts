@@ -1060,6 +1060,7 @@ interface WorkspaceNavItem {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   margin-bottom: 3px;
 }
 
@@ -1067,6 +1068,10 @@ interface WorkspaceNavItem {
   font-size: 13px;
   font-weight: 600;
   color: var(--mj-text-primary);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .msg-time {
@@ -1214,6 +1219,7 @@ interface WorkspaceNavItem {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  overflow-wrap: anywhere;
 }
 
 .detail-from strong {
@@ -1336,6 +1342,9 @@ mj-secure-messaging-action-panel {
   line-height: 1.5;
   color: var(--mj-text-primary);
   white-space: pre-wrap; /* content is interpolated as plain text — preserve line breaks */
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .thread-msg--out .thread-msg__bubble {
   background: color-mix(in srgb, var(--mj-brand-primary) 12%, var(--mj-bg-surface));
@@ -1523,6 +1532,7 @@ mj-secure-messaging-action-panel {
 
 .reply-input-wrap {
   flex: 1;
+  min-width: 0;
   padding: 10px 16px;
   background: var(--mat-sys-surface-container, var(--mj-bg-surface-sunken));
   border-radius: 10px;
@@ -1616,7 +1626,7 @@ mj-secure-messaging-action-panel {
 }
 .compose-error { color: var(--mj-status-error-text); font-size: 13px; }
 .compose-modal__foot {
-  display: flex; gap: 10px; padding: 16px 20px;
+  display: flex; gap: 10px; flex-wrap: wrap; padding: 16px 20px;
   border-top: 1px solid var(--mj-border-default);
 }
 .compose-submit {
@@ -1641,7 +1651,7 @@ mj-secure-messaging-action-panel {
 .compose-hint { font-size: 13px; color: var(--mj-text-secondary); margin: 0; }
 .compose-link-row { display: flex; gap: 8px; }
 .compose-link {
-  flex: 1; border: 1px solid var(--mj-border-default); border-radius: 8px;
+  flex: 1; min-width: 0; border: 1px solid var(--mj-border-default); border-radius: 8px;
   padding: 10px 12px; font-size: 13px; color: var(--mj-text-primary);
   background: var(--mj-bg-surface-sunken);
 }
@@ -1732,6 +1742,114 @@ mj-secure-messaging-action-panel {
 @media (max-width: 768px) {
   .sm-message-list {
     display: none;
+  }
+
+  .sm-sidebar {
+    width: 52px;
+    min-width: 52px;
+  }
+
+  .sidebar-header {
+    padding: 12px 10px;
+    justify-content: center;
+  }
+
+  .compose-btn {
+    margin: 10px 8px;
+    padding: 10px;
+  }
+
+  .sidebar-item {
+    --mj-row-padding-inline: 8px;
+  }
+
+  .sidebar-footer {
+    padding: 12px 8px;
+  }
+
+  .detail-header {
+    padding: 12px 14px;
+  }
+
+  .detail-header-top {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .detail-avatar {
+    width: 38px;
+    height: 38px;
+    font-size: 14px;
+  }
+
+  .detail-header-info {
+    flex: 1 1 160px;
+    min-width: 0;
+  }
+
+  .detail-subject {
+    font-size: 16px;
+  }
+
+  .detail-actions {
+    flex-basis: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    padding-top: 6px;
+    border-top: 1px solid var(--mj-border-subtle);
+  }
+
+  .security-bar {
+    padding: 8px 14px;
+  }
+
+  mj-secure-messaging-action-panel {
+    margin: 10px 14px 0;
+  }
+
+  .detail-body {
+    padding: 14px;
+  }
+
+  .thread-msg {
+    max-width: 92%;
+  }
+
+  .thread-msg__meta {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+
+  .thread-msg__bubble {
+    padding: 10px 12px;
+  }
+
+  .message-content {
+    padding: 16px;
+  }
+
+  .attachment-item {
+    --mj-row-padding-inline: 12px;
+    --mj-row-gap: 8px;
+  }
+
+  .reply-bar {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .reply-input-wrap {
+    padding: 8px 12px;
+  }
+
+  .reply-send {
+    padding: 9px 14px;
+  }
+
+  .compose-modal__head,
+  .compose-modal__body,
+  .compose-modal__foot {
+    padding: 14px 16px;
   }
 }
   `]
