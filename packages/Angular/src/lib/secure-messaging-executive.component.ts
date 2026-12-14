@@ -893,7 +893,7 @@ interface WorkspaceNavItem {
   --mj-stat-tile-padding: 8px 10px;
   --mj-stat-tile-gap: 2px;
   --mj-stat-tile-min-height: auto;
-  --mj-metric-value-size: var(--mj-text-lg);
+  --mj-metric-value-font-size: var(--mj-text-lg);
 }
 
 .search-box {
