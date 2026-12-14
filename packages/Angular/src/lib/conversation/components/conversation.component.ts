@@ -130,6 +130,7 @@ import {
             align-items: center;
             gap: 0.75rem;
             padding: 0.75rem 1rem;
+            min-width: 0;
             border-bottom: 1px solid var(--mj-border-default);
             background: var(--mj-bg-surface-card);
         }
@@ -137,13 +138,21 @@ import {
             font-weight: 700;
             font-size: 1rem;
             color: var(--mj-text-primary);
+            flex-shrink: 0;
+            white-space: nowrap;
         }
         .sm-conversation__email {
             flex: 1;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
             font-size: 0.8rem;
             color: var(--mj-text-muted);
         }
         .sm-conversation__refresh {
+            flex-shrink: 0;
+            white-space: nowrap;
             padding: 0.35rem 0.75rem;
             border: 1px solid var(--mj-border-default);
             border-radius: 6px;
@@ -203,10 +212,12 @@ import {
             font-weight: 600;
             font-size: 0.85rem;
             color: var(--mj-text-primary);
+            overflow-wrap: anywhere;
         }
         .sm-request-banner__desc {
             font-size: 0.78rem;
             color: var(--mj-text-muted);
+            overflow-wrap: anywhere;
         }
         .sm-request-banner__action {
             flex-shrink: 0;
@@ -236,6 +247,8 @@ import {
             display: inline-flex;
             align-items: center;
             gap: 0.4rem;
+            max-width: 100%;
+            min-width: 0;
             padding: 0.3rem 0.6rem;
             border: 1px solid var(--mj-border-default);
             border-radius: 14px;
@@ -244,9 +257,17 @@ import {
             color: var(--mj-text-primary);
             cursor: pointer;
         }
+        .sm-attachments__name {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
         .sm-attachments__item:hover:not(:disabled) { background: var(--mj-bg-surface-hover); }
         .sm-attachments__item:disabled { opacity: 0.5; cursor: wait; }
         .sm-attachments__badge {
+            flex-shrink: 0;
+            white-space: nowrap;
             padding: 1px 6px;
             border-radius: 9999px;
             background: color-mix(in srgb, var(--mj-brand-primary) 12%, var(--mj-bg-surface));
@@ -254,7 +275,28 @@ import {
             font-size: 0.7rem;
             font-weight: 700;
         }
-        .sm-attachments__size { color: var(--mj-text-muted); }
+        .sm-attachments__size { color: var(--mj-text-muted); flex-shrink: 0; white-space: nowrap; }
+        @media (max-width: 480px) {
+            .sm-conversation__header {
+                flex-wrap: wrap;
+                gap: 0.4rem 0.6rem;
+                padding: 0.65rem 0.75rem;
+            }
+            .sm-conversation__email {
+                order: 3;
+                flex-basis: 100%;
+            }
+            .sm-conversation__refresh {
+                margin-left: auto;
+            }
+            .sm-request-banner {
+                flex-wrap: wrap;
+                padding: 0.6rem 0.75rem;
+            }
+            .sm-conversation__messages {
+                padding: 0.75rem;
+            }
+        }
     `]
 })
 export class ConversationComponent implements OnInit {

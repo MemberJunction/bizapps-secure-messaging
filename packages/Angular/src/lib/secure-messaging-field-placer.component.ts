@@ -187,8 +187,8 @@ interface FieldChip {
   display: flex; align-items: center; gap: 10px;
   padding: 14px 18px; border-bottom: 1px solid var(--mj-border-default);
 }
-.fp-title { display: flex; align-items: center; gap: 8px; font-weight: 600; }
-.fp-doc-name { color: var(--mj-text-muted); font-weight: 400; font-size: 13px; }
+.fp-title { display: flex; align-items: center; gap: 8px; font-weight: 600; min-width: 0; flex: 1; }
+.fp-doc-name { color: var(--mj-text-muted); font-weight: 400; font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fp-close {
   margin-left: auto; background: none; border: none; cursor: pointer;
   color: var(--mj-text-muted); font-size: 18px;
@@ -223,18 +223,18 @@ interface FieldChip {
   color: var(--mj-status-error-text); cursor: pointer; font-size: 12px; text-decoration: underline;
 }
 .fp-pages {
-  flex: 1; overflow-y: auto; padding: 20px;
+  flex: 1; min-width: 0; overflow: auto; padding: 20px;
   background: var(--mj-bg-surface-sunken); display: flex; flex-direction: column; align-items: center; gap: 24px;
 }
 .fp-loading, .fp-error { color: var(--mj-text-muted); font-size: 14px; padding: 40px; }
 .fp-error { color: var(--mj-status-error-text); }
-.fp-page-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.fp-page-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 100%; }
 .fp-page-num { font-size: 11px; color: var(--mj-text-muted); text-transform: uppercase; letter-spacing: 0.4px; }
 .fp-page {
-  position: relative; line-height: 0;
+  position: relative; line-height: 0; max-width: 100%;
   box-shadow: var(--mj-shadow-md); background: var(--mj-bg-surface);
 }
-.fp-page canvas { display: block; }
+.fp-page canvas { display: block; max-width: 100%; height: auto !important; }
 .fp-field {
   position: absolute; transform: translate(0, 0);
   display: flex; align-items: center; gap: 6px;
@@ -263,6 +263,70 @@ interface FieldChip {
 .fp-btn-primary { background: var(--mj-brand-primary); color: var(--mj-brand-on-primary); }
 .fp-btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
 .fp-btn-secondary { background: var(--mj-bg-surface-card); color: var(--mj-text-secondary); border: 1px solid var(--mj-border-default); }
+@media (max-width: 768px) {
+  .fp-modal {
+    width: 100%;
+    height: 100%;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+  .fp-header {
+    padding: 12px 14px;
+  }
+  .fp-body {
+    flex-direction: column;
+  }
+  .fp-palette {
+    width: auto;
+    flex: 0 0 auto;
+    max-height: 180px;
+    padding: 10px 14px;
+    border-right: none;
+    border-bottom: 1px solid var(--mj-border-default);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .fp-palette-label {
+    flex-basis: 100%;
+    margin-bottom: 2px;
+  }
+  .fp-chip {
+    padding: 6px 10px;
+    margin-bottom: 0;
+    font-size: 12px;
+  }
+  .fp-palette-hint {
+    display: none;
+  }
+  .fp-placed-summary {
+    flex-basis: 100%;
+    margin-top: 4px;
+    padding-top: 8px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .fp-clear {
+    margin-top: 0;
+    margin-left: auto;
+  }
+  .fp-pages {
+    padding: 12px;
+    gap: 16px;
+  }
+  .fp-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px 14px;
+  }
+  .fp-footer-actions {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+}
 `]
 })
 export class SecureMessagingFieldPlacerComponent implements AfterViewInit, OnDestroy {

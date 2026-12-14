@@ -83,7 +83,7 @@ import { ThreadSummary } from '../data-source.js';
         .sm-inbox { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
         .sm-inbox__head { padding: 16px 18px; border-bottom: 1px solid var(--mj-border-default); }
         .sm-inbox__title { font-size: 16px; font-weight: 700; color: var(--mj-text-primary); }
-        .sm-inbox__sub { font-size: 12px; color: var(--mj-text-muted); margin-top: 2px; }
+        .sm-inbox__sub { font-size: 12px; color: var(--mj-text-muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .sm-inbox__list { flex: 1; overflow-y: auto; }
         .sm-thread {
             display: flex; align-items: center; gap: 10px; width: 100%;
