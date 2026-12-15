@@ -50,7 +50,7 @@ function corsMiddleware(req: Request, res: Response, next: NextFunction): void {
  * NOT MJ user accounts. The portalAuthMiddleware validates the token and attaches
  * the PortalSessionContext to the request.
  */
-export function createSecureMessagingRouter(): Router {
+export function createSecureMessagingRouter(): Router {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const router = Router();
 
     // CORS — widget is embedded on external sites
@@ -116,7 +116,7 @@ export function createSecureMessagingRouter(): Router {
  * Accepts `unknown` to avoid type conflicts between Express type versions
  * (e.g., host app using @types/express v4 while this package uses v5).
  */
-export function mountSecureMessagingRoutes(
+export function mountSecureMessagingRoutes(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     app: unknown,
     basePath: string = '/secure-messaging/api/v1'
 ): void {

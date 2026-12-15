@@ -31,20 +31,20 @@ const DEFAULT_THREAD_SUBJECT = 'Secure conversation';
  * a magic link (its `DeepLinkThreadID`); it is undefined for a bare session-token validation, in
  * which case the widget resolves the current thread from the contact's inbox.
  */
-export interface PortalSessionContext {
+export interface PortalSessionContext {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     sessionId: string;
     contactId: string;
     contactEmail: string;
     threadId?: string;
 }
 
-export interface MagicLinkResult {
+export interface MagicLinkResult {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     success: boolean;
     rawToken?: string;
     errorMessage?: string;
 }
 
-export interface MagicLinkRedemptionResult {
+export interface MagicLinkRedemptionResult {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     sessionContext: PortalSessionContext;
     newSessionToken: string;
 }
@@ -53,7 +53,7 @@ export interface MagicLinkRedemptionResult {
  * Input for provisioning a brand-new secure thread for a contact (thread + session + magic link).
  * Writing the first message is the caller's job (avoids a Core service↔store cycle).
  */
-export interface StartSecureThreadInput {
+export interface StartSecureThreadInput {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     /** The external contact's email. A matching Person is found, else created. */
     contactEmail: string;
     /** Optional display name, used only when creating a new Person. */
@@ -67,7 +67,7 @@ export interface StartSecureThreadInput {
 }
 
 /** Result of provisioning a new secure thread. The magic link is delivered out-of-band. */
-export interface StartSecureThreadResult {
+export interface StartSecureThreadResult {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     threadId: string;
     sessionId: string;
     contactId: string;
@@ -80,7 +80,7 @@ export interface StartSecureThreadResult {
  * These are COPIES of prior insecure-channel messages, preserved so the contact sees the full
  * history once authenticated. They are flagged imported + tagged with their source channel.
  */
-export interface PromotedMessageInput {
+export interface PromotedMessageInput {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     /** Inbound = from the contact; Outbound = from staff/Izzy. Preserved from the source thread. */
     direction: 'Inbound' | 'Outbound';
     /** The original sender (email/phone/display) on the insecure channel. */
@@ -99,7 +99,7 @@ export interface PromotedMessageInput {
  * prior messages. Backs both the Izzy action-diff "switch to secure channel" flow and the
  * Outlook "Secure Send" add-in.
  */
-export interface PromoteThreadInput extends StartSecureThreadInput {
+export interface PromoteThreadInput extends StartSecureThreadInput {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     /** The insecure channel the thread is being promoted from (e.g. 'Email', 'SMS'). */
     sourceChannel: string;
     /** The prior messages to copy into the secure thread, oldest-first. */
@@ -107,7 +107,7 @@ export interface PromoteThreadInput extends StartSecureThreadInput {
 }
 
 /** Result of promoting a thread: the provisioned secure thread + how many messages were imported. */
-export interface PromoteThreadResult extends StartSecureThreadResult {
+export interface PromoteThreadResult extends StartSecureThreadResult {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     importedCount: number;
 }
 
@@ -140,12 +140,12 @@ export class PortalAuthService extends BaseSingleton<PortalAuthService> {
      * MemberJunction ecosystem standard. Override for environments that use a different
      * contact entity (e.g., 'Contacts', or 'BC: Contacts' for BCSaaS).
      */
-    static contactEntityName = 'MJ_BizApps_Common: People';
+    static contactEntityName = 'MJ_BizApps_Common: People';  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 
     /**
      * The field name on the contact entity that holds the email address.
      */
-    static contactEmailField = 'Email';
+    static contactEmailField = 'Email';  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 
     // BaseSingleton requires a protected constructor.
     protected constructor() {
@@ -170,7 +170,7 @@ export class PortalAuthService extends BaseSingleton<PortalAuthService> {
      * returned ONLY when a new session is created — an existing session's token was issued once and
      * cannot be recovered, so callers re-authenticate into it via a magic link.
      */
-    async ensureSessionForContact(
+    async ensureSessionForContact(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         contactId: string,
         systemUser: UserInfo
     ): Promise<{ sessionId: string; rawToken?: string }> {
@@ -203,7 +203,7 @@ export class PortalAuthService extends BaseSingleton<PortalAuthService> {
      * `rv.RunViews([...])` round-trip (eliminating the sequential `getContactEmail` +
      * `ensureSessionForContact` waterfall on outbound sends).
      */
-    async resolveContactEmailAndSession(
+    async resolveContactEmailAndSession(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         contactId: string,
         systemUser: UserInfo
     ): Promise<{ contactEmail: string; sessionId: string; rawToken?: string }> {
@@ -275,7 +275,7 @@ export class PortalAuthService extends BaseSingleton<PortalAuthService> {
      * Creates a new SecureThread for a contact and returns its ID. The thread is the first-class
      * unit of conversation in v2 — messages, files, requests and signatures all FK to it.
      */
-    async createThread(
+    async createThread(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         contactId: string,
         subject: string | undefined,
         systemUser: UserInfo,
@@ -303,7 +303,7 @@ export class PortalAuthService extends BaseSingleton<PortalAuthService> {
      * Validates a raw session token and returns the session context (identity only — no thread).
      * Extends the session TTL on each successful validation.
      */
-    async validateSessionToken(
+    async validateSessionToken(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         rawToken: string,
         systemUser: UserInfo
     ): Promise<PortalSessionContext | null> {
@@ -353,7 +353,7 @@ export class PortalAuthService extends BaseSingleton<PortalAuthService> {
     /**
      * Generates a magic link for an existing session, optionally deep-linking to a specific thread.
      */
-    async generateMagicLink(
+    async generateMagicLink(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         sessionId: string,
         systemUser: UserInfo,
         deepLinkThreadId?: string
@@ -400,7 +400,7 @@ export class PortalAuthService extends BaseSingleton<PortalAuthService> {
      * this keeps the service free of a store dependency. Backs both staff "compose" and Izzy's
      * thread-promotion (PRD §9).
      */
-    async startSecureThread(
+    async startSecureThread(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         input: StartSecureThreadInput,
         systemUser: UserInfo
     ): Promise<StartSecureThreadResult> {
@@ -427,7 +427,7 @@ export class PortalAuthService extends BaseSingleton<PortalAuthService> {
      * import) — this service stays free of a store dependency. `importedCount` echoes how many
      * messages the caller is expected to import, for convenience.
      */
-    async promoteThread(
+    async promoteThread(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         input: PromoteThreadInput,
         systemUser: UserInfo
     ): Promise<PromoteThreadResult> {
@@ -612,7 +612,7 @@ export class PortalAuthService extends BaseSingleton<PortalAuthService> {
      * Archived threads (PRD §7) without a second query. Replaces the v1 "session.threadId ===
      * threadId" gate now that one session grants access to ALL of the contact's threads.
      */
-    async contactThreadStatus(
+    async contactThreadStatus(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         contactId: string,
         threadId: string,
         systemUser: UserInfo
@@ -635,12 +635,12 @@ export class PortalAuthService extends BaseSingleton<PortalAuthService> {
     }
 
     /** Convenience wrapper over {@link contactThreadStatus}: does the contact own the thread at all? */
-    async contactOwnsThread(contactId: string, threadId: string, systemUser: UserInfo): Promise<boolean> {
+    async contactOwnsThread(contactId: string, threadId: string, systemUser: UserInfo): Promise<boolean> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         return (await this.contactThreadStatus(contactId, threadId, systemUser)) !== null;
     }
 
     /** Resolve a contact's email from the configured People entity. Public — reused by stores. */
-    public async getContactEmail(contactId: string, systemUser: UserInfo): Promise<string> {
+    public async getContactEmail(contactId: string, systemUser: UserInfo): Promise<string> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         const rv = new RunView();
         const result = await rv.RunView<Record<string, string | null | undefined>>({
             EntityName: PortalAuthService.contactEntityName,

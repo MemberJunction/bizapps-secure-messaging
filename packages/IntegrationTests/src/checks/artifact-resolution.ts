@@ -37,7 +37,7 @@ export interface ArtifactVersionSummaryRow {
     ContentSizeBytes: number | null;
 }
 
-export interface ResolvedThreadAttachment {
+export interface ResolvedThreadAttachment {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     readonly messageFileId: string;
     readonly filename: string;
     readonly contentType: string;
@@ -52,7 +52,7 @@ export interface ResolvedThreadAttachment {
     readonly latestVersionContent: string | null;
 }
 
-export interface BatchArtifactResolutionResult {
+export interface BatchArtifactResolutionResult {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     readonly threadId: string;
     readonly attachments: readonly ResolvedThreadAttachment[];
     readonly artifactCount: number;
@@ -60,7 +60,7 @@ export interface BatchArtifactResolutionResult {
     readonly batchedQueryChunks: number;
 }
 
-export interface CrossTenantAccessAudit {
+export interface CrossTenantAccessAudit {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     readonly attackerContactId: string;
     readonly victimThreadId: string;
     readonly victimMessageFileId: string;

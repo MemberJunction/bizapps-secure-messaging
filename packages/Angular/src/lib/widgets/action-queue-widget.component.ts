@@ -427,7 +427,7 @@ export class SecureMessagingActionQueueWidgetComponent extends BaseDashboardPart
   }
 
   /** Queries pending file requests, active threads, and optional signature requests in a single batched `RunViews` call. */
-  public async loadContent(): Promise<void> {
+  public async loadContent(): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const generation = ++this.loadGeneration;
     this.ErrorMessage = null;
     const provider = this.ProviderToUse;

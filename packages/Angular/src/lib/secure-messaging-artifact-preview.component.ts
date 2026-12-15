@@ -483,13 +483,13 @@ export class SecureMessagingArtifactPreviewComponent implements OnDestroy {
   private _returnFocusElement: HTMLElement | null = null;
 
   /** Current host lifecycle state (`closed`, `loading`, `ready`, or `unavailable`). */
-  public previewState: ArtifactPreviewState = 'closed';
+  public previewState: ArtifactPreviewState = 'closed';  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 
   /** Whether the slide-over preview is expanded to full-width modal dimensions. */
-  public isMaximized = false;
+  public isMaximized = false;  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 
   /** Human-readable explanation shown when the artifact cannot be previewed. */
-  public unavailableReason = '';
+  public unavailableReason = '';  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 
   /** Optional metadata provider override for multi-provider Angular hosts. */
   @Input() Provider: IMetadataProvider | null = null;
@@ -526,10 +526,10 @@ export class SecureMessagingArtifactPreviewComponent implements OnDestroy {
 
   /** CamelCase alias for {@link ArtifactId}. */
   @Input()
-  set artifactId(value: string | null) {
+  set artifactId(value: string | null) {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     this.ArtifactId = value;
   }
-  get artifactId(): string | null {
+  get artifactId(): string | null {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     return this.ArtifactId;
   }
 
@@ -545,10 +545,10 @@ export class SecureMessagingArtifactPreviewComponent implements OnDestroy {
 
   /** CamelCase alias for {@link Filename}. */
   @Input()
-  set filename(value: string) {
+  set filename(value: string) {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     this.Filename = value;
   }
-  get filename(): string {
+  get filename(): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     return this.Filename;
   }
 
@@ -564,10 +564,10 @@ export class SecureMessagingArtifactPreviewComponent implements OnDestroy {
 
   /** CamelCase alias for {@link ContentType}. */
   @Input()
-  set contentType(value: string) {
+  set contentType(value: string) {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     this.ContentType = value;
   }
-  get contentType(): string {
+  get contentType(): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     return this.ContentType;
   }
 
@@ -583,10 +583,10 @@ export class SecureMessagingArtifactPreviewComponent implements OnDestroy {
 
   /** CamelCase alias for {@link FileSize}. */
   @Input()
-  set fileSize(value: number) {
+  set fileSize(value: number) {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     this.FileSize = value;
   }
-  get fileSize(): number {
+  get fileSize(): number {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     return this.FileSize;
   }
 
@@ -602,10 +602,10 @@ export class SecureMessagingArtifactPreviewComponent implements OnDestroy {
 
   /** CamelCase alias for {@link CanDownload}. */
   @Input()
-  set canDownload(value: boolean) {
+  set canDownload(value: boolean) {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     this.CanDownload = value;
   }
-  get canDownload(): boolean {
+  get canDownload(): boolean {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     return this.CanDownload;
   }
 
@@ -613,13 +613,13 @@ export class SecureMessagingArtifactPreviewComponent implements OnDestroy {
   @Output() Closed = new EventEmitter<void>();
 
   /** CamelCase alias for {@link Closed}. */
-  @Output() closed = this.Closed;
+  @Output() closed = this.Closed;  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 
   /** Emitted when the user requests downloading the underlying file directly. */
   @Output() DownloadRequested = new EventEmitter<void>();
 
   /** CamelCase alias for {@link DownloadRequested}. */
-  @Output() downloadRequested = this.DownloadRequested;
+  @Output() downloadRequested = this.DownloadRequested;  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 
   /** Active metadata provider (explicit `@Input() Provider` or default global provider). */
   public get ProviderToUse(): IMetadataProvider {
@@ -632,27 +632,27 @@ export class SecureMessagingArtifactPreviewComponent implements OnDestroy {
   }
 
   /** Active non-null artifact ID bound to `<mj-artifact-viewer-panel>`. */
-  public get activeArtifactId(): string | null {
+  public get activeArtifactId(): string | null {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     return this._artifactId;
   }
 
   /** Active MJ user passed to `<mj-artifact-viewer-panel>`. */
-  public get currentUser(): UserInfo {
+  public get currentUser(): UserInfo {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     return this.ProviderToUse?.CurrentUser;
   }
 
   /** Header title for the preview drawer. */
-  public get displayTitle(): string {
+  public get displayTitle(): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     return this._filename.trim() || 'Document preview';
   }
 
   /** Accessible label for the preview dialog. */
-  public get dialogAriaLabel(): string {
+  public get dialogAriaLabel(): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     return `Preview ${this.displayTitle}`;
   }
 
   /** Concise subtitle combining content type and formatted size. */
-  public get metaSummary(): string {
+  public get metaSummary(): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const parts: string[] = [];
     if (this._contentType.trim()) {
       parts.push(this._contentType.trim());
@@ -679,23 +679,23 @@ export class SecureMessagingArtifactPreviewComponent implements OnDestroy {
   }
 
   /** Dismisses the preview when the translucent backdrop is clicked. */
-  public onBackdropClick(): void {
+  public onBackdropClick(): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     this.close();
   }
 
   /** Toggles between standard slide-over drawer width and expanded modal width. */
-  public toggleMaximize(): void {
+  public toggleMaximize(): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     this.isMaximized = !this.isMaximized;
     this.cdr.markForCheck();
   }
 
   /** Requests the parent surface to execute the standard file download fallback. */
-  public onDownloadClick(): void {
+  public onDownloadClick(): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     this.DownloadRequested.emit();
   }
 
   /** Closes the preview host, cancels in-flight loads, and restores keyboard focus. */
-  public close(): void {
+  public close(): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     if (!this.IsOpen) {
       return;
     }
