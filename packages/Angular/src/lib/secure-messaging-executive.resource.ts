@@ -65,12 +65,12 @@ type SmView = 'inbox' | 'workspace';
 export class SecureMessagingResource extends BaseResourceComponent {
   private readonly cdr = inject(ChangeDetectorRef);
 
-  view: SmView = 'inbox';
-  selectedContactId = '';
-  selectedContactName = '';
-  selectedContactEmail = '';
-  contactLabel = '';
-  focusThreadId: string | null = null;
+  view: SmView = 'inbox';  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+  selectedContactId = '';  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+  selectedContactName = '';  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+  selectedContactEmail = '';  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+  contactLabel = '';  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+  focusThreadId: string | null = null;  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 
   override ngOnInit(): void {
     super.ngOnInit();
@@ -95,7 +95,7 @@ export class SecureMessagingResource extends BaseResourceComponent {
   }
 
   /** Inbox → open a contact's 360 workspace. */
-  onContactSelected(c: ContactSelection): void {
+  onContactSelected(c: ContactSelection): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     this.selectedContactId = c.contactId;
     this.selectedContactName = c.contactName || '';
     this.selectedContactEmail = c.contactEmail || '';
@@ -108,7 +108,7 @@ export class SecureMessagingResource extends BaseResourceComponent {
   }
 
   /** Workspace → open a thread back in the inbox (single conversation viewer), keeping the contact for "Back". */
-  onOpenThread(e: OpenThreadRequest): void {
+  onOpenThread(e: OpenThreadRequest): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     this.focusThreadId = e.threadId;
     this.view = 'inbox';
     this.UpdateQueryParams({ view: 'inbox', contactId: this.selectedContactId, threadId: e.threadId });
@@ -116,7 +116,7 @@ export class SecureMessagingResource extends BaseResourceComponent {
   }
 
   /** "Back to {contact} workspace" from a thread-focused inbox. */
-  backToWorkspace(): void {
+  backToWorkspace(): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     this.focusThreadId = null;
     this.view = 'workspace';
     this.UpdateQueryParams({ view: 'workspace', contactId: this.selectedContactId, threadId: null });
@@ -124,7 +124,7 @@ export class SecureMessagingResource extends BaseResourceComponent {
   }
 
   /** Return to the plain inbox (clear contact context). */
-  backToInbox(): void {
+  backToInbox(): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     this.selectedContactId = '';
     this.contactLabel = '';
     this.focusThreadId = null;

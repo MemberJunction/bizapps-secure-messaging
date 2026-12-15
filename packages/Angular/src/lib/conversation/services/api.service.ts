@@ -24,16 +24,16 @@ export class SecureMessagingApiService implements ISecureMessagingDataSource {
   private baseUrl = '';
   private token = '';
 
-  configure(baseUrl: string, token: string): void {
+  configure(baseUrl: string, token: string): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     this.baseUrl = baseUrl.replace(/\/$/, '');
     this.token = token;
   }
 
-  updateToken(token: string): void {
+  updateToken(token: string): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     this.token = token;
   }
 
-  getToken(): string {
+  getToken(): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     return this.token;
   }
 

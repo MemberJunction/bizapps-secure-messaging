@@ -28,7 +28,7 @@ export type SecureMessagingWidgetTone = 'neutral' | 'info' | 'success' | 'warnin
 export type SecureMessagingWidgetSurface = WidgetSurface | 'mobile';
 
 /** Grid span recommendation for dashboard and home card-grid placement. */
-export interface SecureMessagingWidgetDefaultSpan {
+export interface SecureMessagingWidgetDefaultSpan {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   readonly colSpan: number;
   readonly rowSpan: number;
 }
@@ -39,7 +39,7 @@ export interface SecureMessagingWidgetDefaultSpan {
  * and OpenApp widget catalog fields (`id`, `title`, `description`, `category`, `icon`, `kind`,
  * `classRegistrationKey`, `supportedSurfaces`, `defaultSizeClass`, `defaultSpan`, `sourceApp`).
  */
-export interface SecureMessagingWidgetDiscoveryMetadata
+export interface SecureMessagingWidgetDiscoveryMetadata  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   extends Omit<WidgetDiscoveryMetadata, 'SupportedSurfaces'> {
   readonly SupportedSurfaces: readonly SecureMessagingWidgetSurface[];
   readonly id: string;
@@ -56,7 +56,7 @@ export interface SecureMessagingWidgetDiscoveryMetadata
 }
 
 /** Checks whether the active metadata provider exposes an entity and grants `CanRead` to the active user. */
-export function canReadSecureMessagingEntity(
+export function canReadSecureMessagingEntity(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   provider: IMetadataProvider | null | undefined,
   entityName: string,
 ): boolean {
@@ -82,7 +82,7 @@ export function canReadSecureMessagingEntity(
 }
 
 /** Resolves the MJ Entity ID for a named entity on the active provider, or `null` when unavailable. */
-export function resolveSecureMessagingEntityId(
+export function resolveSecureMessagingEntityId(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   provider: IMetadataProvider | null | undefined,
   entityName: string,
 ): string | null {
@@ -97,7 +97,7 @@ export function resolveSecureMessagingEntityId(
 }
 
 /** Strips Markdown syntax into clean single-line plain text for widget summaries and previews. */
-export function stripWidgetMarkdown(raw: string | null | undefined): string {
+export function stripWidgetMarkdown(raw: string | null | undefined): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   if (!raw) {
     return '';
   }
@@ -116,7 +116,7 @@ export function stripWidgetMarkdown(raw: string | null | undefined): string {
 }
 
 /** Formats a date or ISO timestamp into a compact relative age label (`Just now`, `12m ago`, `3h ago`, `2d ago`). */
-export function formatWidgetRelativeTime(
+export function formatWidgetRelativeTime(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   value: Date | string | null | undefined,
   now: Date = new Date(),
 ): string {
@@ -147,7 +147,7 @@ export function formatWidgetRelativeTime(
 }
 
 /** Reads an optional nested `panel.config.props` map using MJ's `IsJsonObject` type guard. */
-export function readPanelConfigProps(config: PanelConfig | null | undefined): JsonObject | null {
+export function readPanelConfigProps(config: PanelConfig | null | undefined): JsonObject | null {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   if (!config) {
     return null;
   }
@@ -159,7 +159,7 @@ export function readPanelConfigProps(config: PanelConfig | null | undefined): Js
 }
 
 /** Clamps an integer configuration setting into `[min, max]`, returning `fallback` when invalid. */
-export function clampWidgetInt(
+export function clampWidgetInt(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   value: JsonValue | undefined,
   fallback: number,
   min: number,
@@ -179,7 +179,7 @@ export function clampWidgetInt(
 }
 
 /** Resolves an integer widget setting with precedence: `WidgetHostProps.userSettings` -> `Panel.config.props` -> input fallback. */
-export function resolveWidgetIntSetting(
+export function resolveWidgetIntSetting(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   widgetHostProps: WidgetHostProps | null | undefined,
   panelProps: JsonObject | null,
   key: string,
@@ -199,7 +199,7 @@ export function resolveWidgetIntSetting(
 }
 
 /** Resolves a boolean widget setting with precedence: `WidgetHostProps.userSettings` -> `Panel.config.props` -> input fallback. */
-export function resolveWidgetBooleanSetting(
+export function resolveWidgetBooleanSetting(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   widgetHostProps: WidgetHostProps | null | undefined,
   panelProps: JsonObject | null,
   key: string,
@@ -217,7 +217,7 @@ export function resolveWidgetBooleanSetting(
 }
 
 /** Resolves a string-enum widget setting with precedence: `WidgetHostProps.userSettings` -> `Panel.config.props` -> input fallback. */
-export function resolveWidgetEnumSetting<T extends string>(
+export function resolveWidgetEnumSetting<T extends string>(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   widgetHostProps: WidgetHostProps | null | undefined,
   panelProps: JsonObject | null,
   key: string,
@@ -242,7 +242,7 @@ export function resolveWidgetEnumSetting<T extends string>(
 }
 
 /** Returns `true` when the widget is rendered on a compact surface (`tray`, `desktop-widget`, `companion`, `mobile`, or `hostContext.isCompact`). */
-export function isCompactWidgetSurface(widgetHostProps: WidgetHostProps | null | undefined): boolean {
+export function isCompactWidgetSurface(widgetHostProps: WidgetHostProps | null | undefined): boolean {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   if (!widgetHostProps) {
     return false;
   }
@@ -257,7 +257,7 @@ export function isCompactWidgetSurface(widgetHostProps: WidgetHostProps | null |
  * Persists widget preference changes through the host's `onSaveUserSettings` bridge and
  * `UserInfoEngine.Instance` (`MJ: User Settings`), never browser storage.
  */
-export function persistWidgetSettings(
+export function persistWidgetSettings(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   widgetHostProps: WidgetHostProps | null | undefined,
   userStateScope: string | null | undefined,
   fallbackSettingKey: string,
@@ -291,7 +291,7 @@ export function persistWidgetSettings(
 }
 
 /** Routes record-open requests cleanly across dashboard panel events, `WidgetHostProps.onOpenRecord`, and `NavigationService`. */
-export function openWidgetEntityRecord(options: {
+export function openWidgetEntityRecord(options: {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   entityName: string;
   recordId: string;
   hasPanelNavListener: boolean;

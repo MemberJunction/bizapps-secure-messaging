@@ -22,7 +22,7 @@ interface RequestWithRawBody extends Request {
  * Express json() `verify` hook — stashes the raw request body on the request so the promote
  * handler can compute an HMAC over the exact bytes the caller signed. Apply only where needed.
  */
-export function captureRawBody(req: Request, _res: Response, buf: Buffer): void {
+export function captureRawBody(req: Request, _res: Response, buf: Buffer): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     (req as RequestWithRawBody).rawBody = buf.toString('utf8');
 }
 
@@ -96,7 +96,7 @@ interface PromoteBody {
  * Body: { contactEmail, sourceChannel, messages[], contactName?, initiatedByEmail? }
  * Returns: { threadId, magicLinkToken, importedCount }
  */
-export async function promoteThread(req: Request, res: Response): Promise<void> {
+export async function promoteThread(req: Request, res: Response): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const { promoteSecret } = getSecureMessagingConfig();
     if (!promoteSecret) {
         res.status(503).json({ error: 'Promote endpoint is disabled (no signing secret configured).' });

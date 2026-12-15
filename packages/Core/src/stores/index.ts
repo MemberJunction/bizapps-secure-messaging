@@ -24,7 +24,7 @@ let _messageStore: MessageStore | null = null;
  * Returns the configured MessageStore singleton. Selected by SecureMessagingConfig:
  * 'owned' (default, self-contained) or 'channel' (bridges to Channel Messages).
  */
-export function getMessageStore(): MessageStore {
+export function getMessageStore(): MessageStore {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     if (!_messageStore) {
         const { messageBackend } = getSecureMessagingConfig();
         _messageStore = messageBackend === 'channel'
@@ -35,6 +35,6 @@ export function getMessageStore(): MessageStore {
 }
 
 /** Overrides the message store (primarily for tests or programmatic bootstrap). */
-export function setMessageStore(store: MessageStore | null): void {
+export function setMessageStore(store: MessageStore | null): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     _messageStore = store;
 }

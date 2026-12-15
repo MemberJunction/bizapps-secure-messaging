@@ -11,7 +11,7 @@ import { InjectionToken } from '@angular/core';
  * never on a concrete service — so the host picks the implementation.
  */
 
-export interface AuthResponse {
+export interface AuthResponse {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   sessionId: string;
   contactEmail: string;
   /** Deep-link target thread from a magic link; absent for a bare session-token validation (v2). */
@@ -20,18 +20,18 @@ export interface AuthResponse {
 }
 
 /** A row in the contact's portal inbox (PRD §5). */
-export interface ThreadSummary {
+export interface ThreadSummary {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   id: string;
   subject: string;
   status: string;
   lastMessageAt: string | null;
 }
 
-export interface ThreadsResponse {
+export interface ThreadsResponse {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   threads: ThreadSummary[];
 }
 
-export interface ThreadMessage {
+export interface ThreadMessage {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   id: string;
   sender: string;
   recipient: string;
@@ -48,16 +48,16 @@ export interface ThreadMessage {
   messageFormat: string | null;
 }
 
-export interface MessagesResponse {
+export interface MessagesResponse {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   messages: ThreadMessage[];
 }
 
-export interface CreateMessageResponse {
+export interface CreateMessageResponse {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   messageId: string;
   status: string;
 }
 
-export interface ThreadAttachment {
+export interface ThreadAttachment {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   id: string;
   artifactId?: string | null;
   fileId?: string | null;
@@ -66,11 +66,11 @@ export interface ThreadAttachment {
   size: number;
 }
 
-export interface AttachmentsResponse {
+export interface AttachmentsResponse {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   attachments: ThreadAttachment[];
 }
 
-export interface UploadResponse {
+export interface UploadResponse {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   attachmentId: string;
   artifactId: string;
   filename: string;
@@ -79,7 +79,7 @@ export interface UploadResponse {
   status: string;
 }
 
-export interface FileRequest {
+export interface FileRequest {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   id: string;
   title: string;
   instructions: string | null;
@@ -89,11 +89,11 @@ export interface FileRequest {
   createdAt: string;
 }
 
-export interface FileRequestsResponse {
+export interface FileRequestsResponse {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   fileRequests: FileRequest[];
 }
 
-export interface SignatureRequest {
+export interface SignatureRequest {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   id: string;
   title: string;
   status: 'Draft' | 'Sent' | 'Signed' | 'Declined' | 'Cancelled' | 'Unknown';
@@ -110,12 +110,12 @@ export interface SignatureRequest {
   createdAt: string;
 }
 
-export interface SignatureRequestsResponse {
+export interface SignatureRequestsResponse {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   signatureRequests: SignatureRequest[];
 }
 
 export class ApiError extends Error {
-  constructor(public statusCode: number, message: string) {
+  constructor(public statusCode: number, message: string) {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     super(message);
     this.name = 'ApiError';
   }
@@ -125,7 +125,7 @@ export class ApiError extends Error {
  * The operations the conversation components actually consume. Both the REST data source
  * (external widget) and a future in-MJ provider data source (staff) implement this.
  */
-export interface ISecureMessagingDataSource {
+export interface ISecureMessagingDataSource {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   // Auth
   validateToken(token: string): Promise<AuthResponse>;
   redeemMagicLink(token: string): Promise<AuthResponse>;
