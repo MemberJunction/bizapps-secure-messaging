@@ -115,6 +115,28 @@ describe('Angular Design Tokens & Hygiene Static Lint', () => {
     expect(violations).toEqual([]);
   });
 
+  it('requires every window.open() call in Angular components to pass _blank and noopener,noreferrer', () => {
+    const violations: string[] = [];
+    const windowOpenRe = /\bwindow\.open\s*\(([^)]*)\)/g;
+
+    for (const file of files) {
+      const code = stripComments(readFileSync(file, 'utf8'));
+      let match: RegExpExecArray | null;
+      while ((match = windowOpenRe.exec(code)) !== null) {
+        const args = match[1];
+        const hasBlank = /['"]_blank['"]/.test(args);
+        const hasNoopenerNoreferrer = /['"][^'"]*\bnoopener\b[^'"]*\bnoreferrer\b[^'"]*['"]/.test(args);
+        if (!hasBlank || !hasNoopenerNoreferrer) {
+          violations.push(
+            `${relative(REPO_ROOT, file)}: window.open(${args.trim()}) must pass '_blank', 'noopener,noreferrer'`
+          );
+        }
+      }
+    }
+
+    expect(violations).toEqual([]);
+  });
+
   it('verifies SecureMessagingResource wraps its chrome in <mj-page-layout> and calls NotifyLoadComplete()', () => {
     const resourcePath = resolve(ANGULAR_SRC_LIB, 'secure-messaging-executive.resource.ts');
     const source = readFileSync(resourcePath, 'utf8');

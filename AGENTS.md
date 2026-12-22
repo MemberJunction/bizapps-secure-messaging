@@ -43,6 +43,17 @@ See [`CLAUDE.md`](CLAUDE.md#mj-docs-mj-artifacts-vs-mj-comments-vs-quick-notes) 
 - **`SecureMessage.Content` and `FileRequest.Instructions` = Category C relational columns**: Transactional conversation bodies and file-request prompts MUST remain relational columns for low-latency querying, full-text indexing, and bounded thread hydration — never migrate them into `MJ: Artifacts`.
 - **`MJ: Comments` = Category A internal record discussions**: Lightweight threaded annotations anchored to internal MJ records — keep strictly separate from external portal conversation threads and Category B deliverables.
 
+## L0→L4 Architecture & Desktop/Electron Compatibility
+
+Keep Secure Messaging cleanly layered across **L0→L4** so the same packages run in web Explorer, mobile hosts, Electron desktop shells, and standalone portals without forks:
+
+- **L0 (`@mj-biz-apps/secure-messaging-entities`)**: Pure TypeScript entities and `SecureMessagingEngineBase` — zero Angular/DOM dependencies.
+- **L1/L2 (`packages/Angular` widgets & conversation UI)**: Presentational and composite Angular components communicating downward via `@Input()` (`Provider: IMetadataProvider | null = null`) and upward via `@Output()`. Never import `@angular/router`, `NavigationService`, Explorer host internals, or server/Node/Electron APIs.
+- **L3 (Explorer resources/dashboards)**: Thin `BaseResourceComponent` shells wiring `NavigationService`, `NotifyLoadComplete()`, and host chrome.
+- **L4 (Host shells — Web Explorer, Mobile, Desktop/Electron, Standalone Portals)**: Runtime containers mounting L1–L3 UI.
+- **Safe external & download links**: Always call `window.open(url, '_blank', 'noopener,noreferrer')` (and set `rel="noopener noreferrer"` on `target="_blank"` anchors) so browsers isolate `window.opener`/referrer headers and Electron's `setWindowOpenHandler` routes pre-authenticated downloads cleanly to the OS browser.
+- **Host-agnostic state & URLs**: Persist user preferences via `UserInfoEngine.Instance` (`MJ: User Settings`) instead of `localStorage`/`sessionStorage`, and resolve API/storage URLs via `ProviderToUse` / `GraphQLFileStorageClient` rather than assuming `window.location` origins or paths.
+
 ## Build, Test, and Guard Commands
 
 ```bash
