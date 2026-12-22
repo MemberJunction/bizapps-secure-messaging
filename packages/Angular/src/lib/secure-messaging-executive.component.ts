@@ -2582,7 +2582,7 @@ export class SecureMessagingExecutiveComponent implements OnInit, OnChanges {
       const client = new GraphQLFileStorageClient(this.ProviderToUse as GraphQLDataProvider);
       const url = await client.CreatePreAuthDownloadUrl(acct.ID, objectName);
       if (url) {
-        window.open(url, '_blank', 'noopener');
+        window.open(url, '_blank', 'noopener,noreferrer');
       }
     } catch (e) {
       console.error('Failed to download attachment', e);

@@ -1244,7 +1244,7 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
 
       const client = new GraphQLFileStorageClient(this.ProviderToUse as GraphQLDataProvider);
       const url = await client.CreatePreAuthDownloadUrl(String(account.ID), providerKey);
-      window.open(url, '_blank');
+      window.open(url, '_blank', 'noopener,noreferrer');
     } catch (e) {
       console.error('downloadDoc failed', e);
       this.toast('Could not generate a download link');

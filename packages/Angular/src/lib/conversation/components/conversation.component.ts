@@ -477,7 +477,7 @@ export class ConversationComponent implements OnInit {
         this.cdr.detectChanges();
         try {
             const url = await this.api.getDownloadUrl(this.threadId, att.id);
-            window.open(url, '_blank', 'noopener');
+            window.open(url, '_blank', 'noopener,noreferrer');
         } catch (error) {
             console.error('Failed to get download URL:', error);
         } finally {
