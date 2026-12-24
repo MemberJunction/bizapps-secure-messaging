@@ -1,5 +1,52 @@
 # @mj-biz-apps/secure-messaging-server
 
+## 7.0.0
+
+### Major Changes
+
+- 70c7841: Release `v7.0.0` for the MemberJunction `6.3` release line (`>=6.3.0-edge.4 <6.4.0`) and BizApps `7.0.0` (`common`), including RecordAccess RLS and metadata sync migrations.
+
+### Minor Changes
+
+- e3bdb0a: Bind `Get Records` and `Get Record` tool actions on the `Secure Messaging` Chief of Staff skill so the copilot can query unread threads and overdue file requests directly.
+- de76782: Adopt MJ Core Record Access & Hierarchy RLS framework (Slice 7B): enforce strict participant-only Tier-0 isolation (zero broadcast, zero reporting-chain leakage, soft-delete guard) across SecureThread, SecureMessage, MessageFile, FileRequest, PortalSession, and PortalMagicLink with declarative EntityAccessPolicy metadata, dual-DB triggers, atomic backfill, and Native/Native RLS filters.
+
+### Patch Changes
+
+- 0f6966f: Declare `@memberjunction/actions-base` (`^6.3.0-edge.1`) in `@mj-biz-apps/secure-messaging-ng` `peerDependencies` (imported directly by the workspace components), add exact `6.3.0-edge.1` `devDependencies` anchors for `@memberjunction/*` peers across published packages, and pass `--no-sync-deps` to `mj codegen manifest` in the `secure-messaging-ng` and `secure-messaging-server` `prebuild` scripts so local builds do not write imported sibling packages back into `dependencies`.
+- 0f6966f: Make `@mj-biz-apps/secure-messaging-element` Angular and runtime dependencies build-time only (`devDependencies`).
+
+  `ng build` compiles Angular, `rxjs`, `zone.js`, and `@mj-biz-apps/secure-messaging-ng` into the self-contained widget bundle, so none of them are runtime `dependencies`. Moving them to `devDependencies` prevents installing a duplicate Angular version into a host.
+
+  Pin the workspace `pnpm.overrides` and Angular `devDependencies` to match the MemberJunction host (`@angular/*` at `21.2.22`, `@angular/cdk` at `21.2.14`, Angular build tools at `21.2.23`), including `@angular/elements` and `@angular/service-worker`, so the lockfile resolves a single `@angular/core` (`21.2.22`).
+
+- fc1dc61: Performance and caching wave across Secure Messaging packages:
+
+  - Added `SecureMessagingEngineBase` (`BaseEngine` + `@RegisterForStartup()`) in `@mj-biz-apps/secure-messaging-entities` (`shared` tier) caching bounded config/lookup metadata (`MJ: Artifact Types` and bounded `MJ: Actions` with `CacheLocal: true`; `MJ: File Storage Accounts` and `MJ: Signature Accounts` with `CacheLocal: false` and `CanRead` gating), tracking active `ProviderToUse` across provider switches, and providing a bounded `ConversationEngine`-style per-thread LRU window cache (`LoadThreadWindow`) scoped to viewer + provider with automatic `BaseEntity` save/delete/remote-invalidate eviction.
+  - Collapsed sequential and `Promise.all` `RunView` waterfalls into batched `rv.RunViews([...])` calls with `ResultType: 'simple'` and explicit `Fields` projections across Executive Inbox, Client Workspace, Action Panel, `PortalAuthService`, `OwnedMessageStore`, `ChannelMessageStore`, `ArtifactFileStore`, and server handlers (`fileRequests`, `signatures`).
+  - Threaded optional `@Input() Provider` (`ProviderToUse`) through Angular staff components and replaced uncached lookup queries (`MJ: Actions`, `MJ: Artifact Types`, `MJ: File Storage Accounts`, `MJ: Signature Accounts`) with `SecureMessagingEngineBase` lookups.
+  - Added unit tests for `SecureMessagingEngineBase` and Core batched loaders, and documented the 5-Rule BizApps Performance & Caching Standard in `CLAUDE.md` and `AGENTS.md`.
+
+- 09033e5: Consolidated security hardening for the contact-facing portal API and core services:
+
+  - Removed staff-side verbs (`POST /threads/:threadId/signature-requests`, `POST /threads/:threadId/signature-requests/:requestId/void`, `POST /threads/:threadId/file-requests`) from the contact-facing portal router; handlers remain exported for staff-authenticated hosts and now also enforce the Closed/Archived read-only guard (`assertThreadWritable`).
+  - Stopped disclosing `signatureAccountId` to external contacts in `GET /threads/:threadId/signature-requests` (`SignatureRequest.signatureAccountId` made optional in `@mj-biz-apps/secure-messaging-ng`).
+  - Verified caller-supplied `secureMessageId` / `externalMessageId` on attachment uploads belong to the authenticated thread (with UUID validation and requiring `messageBackend === 'channel'` for `externalMessageId`).
+  - Hardened magic-link redemption (`PortalAuthService.redeemMagicLink`) to check `Save()` results on both magic link and session, check `InnerLoad()` success, and perform a post-save winner re-read to prevent concurrent TOCTOU redemption.
+  - Sanitized uploaded filenames (`sanitizeFilename`) in `ArtifactFileStore` to strip path separators, ASCII control characters, Unicode bidirectional overrides, and dot-only names.
+
+- Updated dependencies [199097d]
+- Updated dependencies [7fbc1c4]
+- Updated dependencies [0f6966f]
+- Updated dependencies [0f6966f]
+- Updated dependencies [fc1dc61]
+- Updated dependencies [70c7841]
+- Updated dependencies [de76782]
+- Updated dependencies [09033e5]
+  - @mj-biz-apps/secure-messaging-entities@7.0.0
+  - @mj-biz-apps/secure-messaging-core@7.0.0
+  - @mj-biz-apps/secure-messaging-actions@7.0.0
+
 ## 2.2.0
 
 ### Patch Changes

@@ -1,7 +1,7 @@
 {
   "name": "@mj-biz-apps/secure-messaging-integration-tests",
   "type": "module",
-  "version": "6.3.0-edge.1",
+  "version": "7.0.0",
   "private": true,
   "description": "Integration check bundles, multi-entity world fixtures, adversarial cross-tenant RLS checks, and headless Playwright visual checks for MJ Secure Messaging.",
   "main": "dist/index.js",
@@ -18,9 +18,9 @@
   "license": "MIT",
   "dependencies": {
     "@mj-biz-apps/common-entities": "^7.0.0",
-    "@mj-biz-apps/secure-messaging-core": "6.3.0-edge.1",
-    "@mj-biz-apps/secure-messaging-entities": "6.3.0-edge.1",
-    "@mj-biz-apps/secure-messaging-server": "6.3.0-edge.1"
+    "@mj-biz-apps/secure-messaging-core": "7.0.0",
+    "@mj-biz-apps/secure-messaging-entities": "7.0.0",
+    "@mj-biz-apps/secure-messaging-server": "7.0.0"
   },
   "peerDependencies": {
     "@memberjunction/core": ">=6.3.0-edge.4 <6.4.0",

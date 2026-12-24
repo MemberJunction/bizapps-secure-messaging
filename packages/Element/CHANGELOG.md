@@ -1,5 +1,23 @@
 # @mj-biz-apps/secure-messaging-element
 
+## 7.0.0
+
+### Major Changes
+
+- 70c7841: Release `v7.0.0` for the MemberJunction `6.3` release line (`>=6.3.0-edge.4 <6.4.0`) and BizApps `7.0.0` (`common`), including RecordAccess RLS and metadata sync migrations.
+
+### Minor Changes
+
+- de76782: Adopt MJ Core Record Access & Hierarchy RLS framework (Slice 7B): enforce strict participant-only Tier-0 isolation (zero broadcast, zero reporting-chain leakage, soft-delete guard) across SecureThread, SecureMessage, MessageFile, FileRequest, PortalSession, and PortalMagicLink with declarative EntityAccessPolicy metadata, dual-DB triggers, atomic backfill, and Native/Native RLS filters.
+
+### Patch Changes
+
+- 0f6966f: Make `@mj-biz-apps/secure-messaging-element` Angular and runtime dependencies build-time only (`devDependencies`).
+
+  `ng build` compiles Angular, `rxjs`, `zone.js`, and `@mj-biz-apps/secure-messaging-ng` into the self-contained widget bundle, so none of them are runtime `dependencies`. Moving them to `devDependencies` prevents installing a duplicate Angular version into a host.
+
+  Pin the workspace `pnpm.overrides` and Angular `devDependencies` to match the MemberJunction host (`@angular/*` at `21.2.22`, `@angular/cdk` at `21.2.14`, Angular build tools at `21.2.23`), including `@angular/elements` and `@angular/service-worker`, so the lockfile resolves a single `@angular/core` (`21.2.22`).
+
 ## 2.2.0
 
 ### Patch Changes

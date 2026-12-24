@@ -1,5 +1,59 @@
 # @mj-biz-apps/secure-messaging-ng
 
+## 7.0.0
+
+### Major Changes
+
+- 70c7841: Release `v7.0.0` for the MemberJunction `6.3` release line (`>=6.3.0-edge.4 <6.4.0`) and BizApps `7.0.0` (`common`), including RecordAccess RLS and metadata sync migrations.
+
+### Minor Changes
+
+- 863192a: Set `Secure Messages` application to `DefaultForNewUser: false` and `DefaultSequence: 440`, and add declarative metadata disablement for the generated `__mj_BizAppsSecureMessaging` schema application.
+- 2da0f2e: Wire `@memberjunction/ng-artifacts` (`<mj-artifact-viewer-panel>`) into a theme-native in-place slide-over/modal preview host for `MessageFile.ArtifactID` attachments, with Escape-to-close keyboard handling, non-artifact download fallback, `<mj-page-layout>` chrome parity on `SecureMessagingResource`, OpenApp Dual Form Registration Parity in `LoadSecureMessagingClient()`, `UserInfoEngine.Instance` preference persistence, and exclusive `--mj-*` CSS design tokens.
+- de76782: Adopt MJ Core Record Access & Hierarchy RLS framework (Slice 7B): enforce strict participant-only Tier-0 isolation (zero broadcast, zero reporting-chain leakage, soft-delete guard) across SecureThread, SecureMessage, MessageFile, FileRequest, PortalSession, and PortalMagicLink with declarative EntityAccessPolicy metadata, dual-DB triggers, atomic backfill, and Native/Native RLS filters.
+- 9dced51: Register the compiled `SecureMessagingUnreadThreadsWidget` and `SecureMessagingActionQueueWidget` dashboard parts in `metadata/applications/.secure-messaging-application.json` under `relatedEntities["MJ: Components"]` for central Part Gallery discovery and lazy loading.
+- 0708377: Add compiled Angular pluggable dashboard widgets (`SecureMessagingUnreadThreadsWidgetComponent` and `SecureMessagingActionQueueWidgetComponent`) registered under `BaseDashboardPart`, exported from `src/public-api.ts` with `WidgetDiscoveryMetadata`, UI primitives composition, `RunViews` batched data loading, and Vitest coverage.
+- 82e9e40: Adopt `@memberjunction/ui-primitives-core` (`mj-surface`, `mj-card`, `mj-stat-tile`, `mj-row`, `mj-badge`, `mj-icon`) and declare `@memberjunction/ui-primitives-core` and `@memberjunction/ng-dashboard-viewer` at `^6.3.0-edge.1` across `SecureMessagingExecutiveComponent`, `SecureMessagingClientWorkspaceComponent`, and `SecureMessagingActionPanelComponent`, with `Level="bare"`, `[Frameless]="true"`, `Padding="none"` outer surfaces, FA6 Free Solid icon hygiene, Markdown preview stripping, and caret-pinned `@angular/*` devDependencies.
+
+### Patch Changes
+
+- c385506: Dependency ranges are caret: `@mj-biz-apps/common-entities` is `^5.34.0` instead of exact `5.34.0`, so a host on a later release keeps one copy.
+- 0f6966f: Declare `@memberjunction/actions-base` (`^6.3.0-edge.1`) in `@mj-biz-apps/secure-messaging-ng` `peerDependencies` (imported directly by the workspace components), add exact `6.3.0-edge.1` `devDependencies` anchors for `@memberjunction/*` peers across published packages, and pass `--no-sync-deps` to `mj codegen manifest` in the `secure-messaging-ng` and `secure-messaging-server` `prebuild` scripts so local builds do not write imported sibling packages back into `dependencies`.
+- 0f6966f: Make `@mj-biz-apps/secure-messaging-element` Angular and runtime dependencies build-time only (`devDependencies`).
+
+  `ng build` compiles Angular, `rxjs`, `zone.js`, and `@mj-biz-apps/secure-messaging-ng` into the self-contained widget bundle, so none of them are runtime `dependencies`. Moving them to `devDependencies` prevents installing a duplicate Angular version into a host.
+
+  Pin the workspace `pnpm.overrides` and Angular `devDependencies` to match the MemberJunction host (`@angular/*` at `21.2.22`, `@angular/cdk` at `21.2.14`, Angular build tools at `21.2.23`), including `@angular/elements` and `@angular/service-worker`, so the lockfile resolves a single `@angular/core` (`21.2.22`).
+
+- fc1dc61: Performance and caching wave across Secure Messaging packages:
+
+  - Added `SecureMessagingEngineBase` (`BaseEngine` + `@RegisterForStartup()`) in `@mj-biz-apps/secure-messaging-entities` (`shared` tier) caching bounded config/lookup metadata (`MJ: Artifact Types` and bounded `MJ: Actions` with `CacheLocal: true`; `MJ: File Storage Accounts` and `MJ: Signature Accounts` with `CacheLocal: false` and `CanRead` gating), tracking active `ProviderToUse` across provider switches, and providing a bounded `ConversationEngine`-style per-thread LRU window cache (`LoadThreadWindow`) scoped to viewer + provider with automatic `BaseEntity` save/delete/remote-invalidate eviction.
+  - Collapsed sequential and `Promise.all` `RunView` waterfalls into batched `rv.RunViews([...])` calls with `ResultType: 'simple'` and explicit `Fields` projections across Executive Inbox, Client Workspace, Action Panel, `PortalAuthService`, `OwnedMessageStore`, `ChannelMessageStore`, `ArtifactFileStore`, and server handlers (`fileRequests`, `signatures`).
+  - Threaded optional `@Input() Provider` (`ProviderToUse`) through Angular staff components and replaced uncached lookup queries (`MJ: Actions`, `MJ: Artifact Types`, `MJ: File Storage Accounts`, `MJ: Signature Accounts`) with `SecureMessagingEngineBase` lookups.
+  - Added unit tests for `SecureMessagingEngineBase` and Core batched loaders, and documented the 5-Rule BizApps Performance & Caching Standard in `CLAUDE.md` and `AGENTS.md`.
+
+- 4b59bc3: Move `@mj-biz-apps/common-entities` from `dependencies` to `peerDependencies` (`^5.34.0`) with an exact `devDependencies` anchor (`5.34.0`), matching the Open App dependency model so hosts keep a single copy of sibling app entity packages.
+- 35527ad: Add responsive mobile layouts (390x844 and narrow viewports) across Secure Messaging Angular components, fixing Executive Inbox header overlap and message bubble clipping, Client Workspace horizontal tab overflow and mobile row wrapping, Signature Field Placer vertical stacking on mobile, Portal Conversation header/attachment truncation, Artifact Preview maximized drawer width, Action Panel wrapping, and widget filter wrapping without altering desktop layouts.
+- a585337: Pass `'noopener,noreferrer'` to all pre-authenticated download `window.open(...)` calls across Secure Messaging Angular components (`SecureMessagingClientWorkspaceComponent`, `SecureMessagingExecutiveComponent`, and `ConversationComponent`) for browser security and Electron/Desktop shell compatibility, and document L0→L4 & Desktop/Electron compatibility guidelines.
+- 09033e5: Consolidated security hardening for the contact-facing portal API and core services:
+
+  - Removed staff-side verbs (`POST /threads/:threadId/signature-requests`, `POST /threads/:threadId/signature-requests/:requestId/void`, `POST /threads/:threadId/file-requests`) from the contact-facing portal router; handlers remain exported for staff-authenticated hosts and now also enforce the Closed/Archived read-only guard (`assertThreadWritable`).
+  - Stopped disclosing `signatureAccountId` to external contacts in `GET /threads/:threadId/signature-requests` (`SignatureRequest.signatureAccountId` made optional in `@mj-biz-apps/secure-messaging-ng`).
+  - Verified caller-supplied `secureMessageId` / `externalMessageId` on attachment uploads belong to the authenticated thread (with UUID validation and requiring `messageBackend === 'channel'` for `externalMessageId`).
+  - Hardened magic-link redemption (`PortalAuthService.redeemMagicLink`) to check `Save()` results on both magic link and session, check `InnerLoad()` success, and perform a post-save winner re-read to prevent concurrent TOCTOU redemption.
+  - Sanitized uploaded filenames (`sanitizeFilename`) in `ArtifactFileStore` to strip path separators, ASCII control characters, Unicode bidirectional overrides, and dot-only names.
+
+- Updated dependencies [199097d]
+- Updated dependencies [7fbc1c4]
+- Updated dependencies [0f6966f]
+- Updated dependencies [0f6966f]
+- Updated dependencies [fc1dc61]
+- Updated dependencies [70c7841]
+- Updated dependencies [de76782]
+- Updated dependencies [09033e5]
+  - @mj-biz-apps/secure-messaging-entities@7.0.0
+  - @mj-biz-apps/secure-messaging-core@7.0.0
+
 ## 2.2.0
 
 ### Patch Changes
