@@ -1,0 +1,279 @@
+[
+  {
+    "fields": {
+      "UserID": "@lookup:MJ: Users.Email=not.set@nowhere.com",
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_SecureMessaging: Secure Threads",
+      "Name": "Secure Threads — Inbox & Activity Console",
+      "Description": "Master-Detail inbox of non-deleted confidential conversation threads expanding inline into secure messages, file requests, attached files, and portal magic links.",
+      "CategoryID": null,
+      "IsShared": true,
+      "IsDefault": false,
+      "CustomFilterState": false,
+      "SmartFilterEnabled": false,
+      "FilterState": {
+        "logic": "and",
+        "filters": [
+          { "field": "IsDeleted", "operator": "eq", "value": false }
+        ]
+      },
+      "WhereClause": "",
+      "CustomWhereClause": false,
+      "SortState": "[{\"field\":\"LastMessageAt\",\"direction\":\"desc\"}]",
+      "ViewTypeID": "@lookup:MJ: View Types.Name=Grid",
+      "GridState": {
+        "sortSettings": [
+          { "field": "LastMessageAt", "dir": "desc" }
+        ],
+        "columnSettings": [
+          { "Name": "Subject", "DisplayName": "Subject", "orderIndex": 0, "width": 280, "pinned": "left" },
+          { "Name": "Status", "DisplayName": "Status", "orderIndex": 1, "width": 110 },
+          { "Name": "SourceChannel", "DisplayName": "Source Channel", "orderIndex": 2, "width": 140 },
+          { "Name": "LastMessageAt", "DisplayName": "Last Message", "orderIndex": 3, "width": 165, "format": { "type": "datetime", "dateFormat": "medium" } },
+          { "Name": "__mj_CreatedAt", "DisplayName": "Created", "orderIndex": 4, "width": 165, "format": { "type": "datetime", "dateFormat": "medium" } },
+          { "Name": "ContactID", "DisplayName": "Contact ID", "orderIndex": 5, "width": 175 }
+        ]
+      },
+      "DisplayState": {
+        "defaultMode": "grid",
+        "viewTypeConfigs": [
+          {
+            "viewTypeId": "@lookup:MJ: View Types.Name=Grid",
+            "config": {
+              "density": "comfortable",
+              "showColumnFilters": false,
+              "showTotalsFooter": true,
+              "columnSummaries": {
+                "Subject": "count"
+              },
+              "conditionalFormatRules": [
+                { "id": "thread-active", "field": "Status", "style": "badge", "op": "eq", "value": "Active", "tone": "success" },
+                { "id": "thread-archived", "field": "Status", "style": "badge", "op": "eq", "value": "Archived", "tone": "neutral" },
+                { "id": "thread-closed", "field": "Status", "style": "badge", "op": "eq", "value": "Closed", "tone": "warning" }
+              ],
+              "masterDetail": {
+                "enabled": true,
+                "layout": "tabbed",
+                "maxDepth": 2,
+                "allowMultipleExpanded": true,
+                "panels": [
+                  {
+                    "id": "thread-overview",
+                    "type": "record-overview",
+                    "title": "Thread Summary",
+                    "fields": ["Subject", "Status", "SourceChannel", "LastMessageAt", "ContactID", "__mj_CreatedAt"],
+                    "columns": 3,
+                    "showOpenRecordButton": true,
+                    "mode": "summary"
+                  },
+                  {
+                    "id": "thread-messages",
+                    "type": "related-view",
+                    "title": "Secure Messages",
+                    "relatedEntityName": "MJ_BizApps_SecureMessaging: Secure Messages",
+                    "foreignKeyField": "ThreadID",
+                    "viewType": "Grid",
+                    "maxRows": 50
+                  },
+                  {
+                    "id": "thread-file-requests",
+                    "type": "related-view",
+                    "title": "File Requests",
+                    "relatedEntityName": "MJ_BizApps_SecureMessaging: File Requests",
+                    "foreignKeyField": "ThreadID",
+                    "viewType": "Grid",
+                    "maxRows": 50
+                  },
+                  {
+                    "id": "thread-files",
+                    "type": "related-view",
+                    "title": "Attached Files",
+                    "relatedEntityName": "MJ_BizApps_SecureMessaging: Message Files",
+                    "foreignKeyField": "ThreadID",
+                    "viewType": "Grid",
+                    "maxRows": 50
+                  },
+                  {
+                    "id": "thread-magic-links",
+                    "type": "related-view",
+                    "title": "Portal Magic Links",
+                    "relatedEntityName": "MJ_BizApps_SecureMessaging: Portal Magic Links",
+                    "foreignKeyField": "DeepLinkThreadID",
+                    "viewType": "Grid",
+                    "maxRows": 25
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "ApprovalStatus": "Approved"
+    },
+    "primaryKey": {
+      "ID": "74572ED9-DE00-4EFF-A4DE-D39AED2AB4F0"
+    }
+  },
+  {
+    "fields": {
+      "UserID": "@lookup:MJ: Users.Email=not.set@nowhere.com",
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_SecureMessaging: File Requests",
+      "Name": "File Requests — Fulfillment Board",
+      "Description": "Status-grouped Kanban board tracking confidential document requests from Pending through Fulfilled, Expired, and Cancelled, ordered by due date with Grid audit fallback.",
+      "CategoryID": null,
+      "IsShared": true,
+      "IsDefault": false,
+      "CustomFilterState": false,
+      "SmartFilterEnabled": false,
+      "FilterState": {
+        "logic": "and",
+        "filters": []
+      },
+      "WhereClause": "",
+      "CustomWhereClause": false,
+      "SortState": "[{\"field\":\"DueAt\",\"direction\":\"asc\"}]",
+      "ViewTypeID": "@lookup:MJ: View Types.Name=Kanban",
+      "GridState": {
+        "sortSettings": [
+          { "field": "DueAt", "dir": "asc" }
+        ],
+        "columnSettings": [
+          { "Name": "Title", "DisplayName": "Request Title", "orderIndex": 0, "width": 240, "pinned": "left" },
+          { "Name": "Status", "DisplayName": "Status", "orderIndex": 1, "width": 115 },
+          { "Name": "DueAt", "DisplayName": "Due Date", "orderIndex": 2, "width": 165, "format": { "type": "datetime", "dateFormat": "medium" } },
+          { "Name": "FulfilledAt", "DisplayName": "Fulfilled At", "orderIndex": 3, "width": 165, "format": { "type": "datetime", "dateFormat": "medium" } },
+          { "Name": "Instructions", "DisplayName": "Instructions", "orderIndex": 4, "width": 320 },
+          { "Name": "__mj_CreatedAt", "DisplayName": "Requested At", "orderIndex": 5, "width": 165, "format": { "type": "datetime", "dateFormat": "medium" } }
+        ]
+      },
+      "DisplayState": {
+        "defaultMode": "grid",
+        "viewTypeConfigs": [
+          {
+            "viewTypeId": "@lookup:MJ: View Types.Name=Kanban",
+            "config": {
+              "groupByField": "Status",
+              "columnOrder": ["Pending", "Fulfilled", "Expired", "Cancelled"],
+              "titleField": "Title",
+              "subtitleField": "Instructions",
+              "badgeField": "Status",
+              "dueDateField": "DueAt",
+              "sortByField": "DueAt",
+              "sortDirection": "asc",
+              "includeUnassignedColumn": false,
+              "allowCardDrag": true,
+              "compactMode": false
+            }
+          },
+          {
+            "viewTypeId": "@lookup:MJ: View Types.Name=Grid",
+            "config": {
+              "density": "comfortable",
+              "showColumnFilters": false,
+              "showTotalsFooter": true,
+              "columnSummaries": {
+                "Title": "count"
+              },
+              "conditionalFormatRules": [
+                { "id": "freq-pending", "field": "Status", "style": "badge", "op": "eq", "value": "Pending", "tone": "warning" },
+                { "id": "freq-fulfilled", "field": "Status", "style": "badge", "op": "eq", "value": "Fulfilled", "tone": "success" },
+                { "id": "freq-expired", "field": "Status", "style": "badge", "op": "eq", "value": "Expired", "tone": "error" },
+                { "id": "freq-cancelled", "field": "Status", "style": "badge", "op": "eq", "value": "Cancelled", "tone": "neutral" }
+              ]
+            }
+          }
+        ]
+      },
+      "ApprovalStatus": "Approved"
+    },
+    "primaryKey": {
+      "ID": "4D8F65FE-500D-45E9-A2D4-609159DCB60F"
+    }
+  },
+  {
+    "fields": {
+      "UserID": "@lookup:MJ: Users.Email=not.set@nowhere.com",
+      "EntityID": "@lookup:MJ: Entities.Name=MJ_BizApps_SecureMessaging: Secure Messages",
+      "Name": "Secure Messages — Activity Timeline",
+      "Description": "Chronological feed of inbound and outbound confidential portal messages segmented by day, with full delivery-status audit grid and inline Message Files expansion.",
+      "CategoryID": null,
+      "IsShared": true,
+      "IsDefault": false,
+      "CustomFilterState": false,
+      "SmartFilterEnabled": false,
+      "FilterState": {
+        "logic": "and",
+        "filters": []
+      },
+      "WhereClause": "",
+      "CustomWhereClause": false,
+      "SortState": "[{\"field\":\"ReceivedAt\",\"direction\":\"desc\"}]",
+      "ViewTypeID": "@lookup:MJ: View Types.Name=Timeline",
+      "GridState": {
+        "sortSettings": [
+          { "field": "ReceivedAt", "dir": "desc" }
+        ],
+        "columnSettings": [
+          { "Name": "ReceivedAt", "DisplayName": "Received", "orderIndex": 0, "width": 165, "pinned": "left", "format": { "type": "datetime", "dateFormat": "medium" } },
+          { "Name": "Direction", "DisplayName": "Direction", "orderIndex": 1, "width": 110 },
+          { "Name": "Status", "DisplayName": "Status", "orderIndex": 2, "width": 105 },
+          { "Name": "Sender", "DisplayName": "Sender", "orderIndex": 3, "width": 195 },
+          { "Name": "Recipient", "DisplayName": "Recipient", "orderIndex": 4, "width": 195 },
+          { "Name": "Subject", "DisplayName": "Subject", "orderIndex": 5, "width": 230 },
+          { "Name": "IsSecure", "DisplayName": "Secure", "orderIndex": 6, "width": 85, "format": { "type": "boolean", "booleanDisplay": "icon" } },
+          { "Name": "IsStarred", "DisplayName": "Starred", "orderIndex": 7, "width": 85, "format": { "type": "boolean", "booleanDisplay": "icon" } },
+          { "Name": "SourceChannel", "DisplayName": "Channel", "orderIndex": 8, "width": 130 }
+        ]
+      },
+      "DisplayState": {
+        "defaultMode": "timeline",
+        "viewTypeConfigs": [
+          {
+            "viewTypeId": "@lookup:MJ: View Types.Name=Timeline",
+            "config": {
+              "layoutMode": "feed",
+              "dateFieldName": "ReceivedAt",
+              "colorByField": "Direction",
+              "orientation": "vertical",
+              "sortOrder": "desc",
+              "segmentGrouping": "day"
+            }
+          },
+          {
+            "viewTypeId": "@lookup:MJ: View Types.Name=Grid",
+            "config": {
+              "density": "comfortable",
+              "showColumnFilters": false,
+              "conditionalFormatRules": [
+                { "id": "smsg-inbound", "field": "Direction", "style": "badge", "op": "eq", "value": "Inbound", "tone": "info" },
+                { "id": "smsg-outbound", "field": "Direction", "style": "badge", "op": "eq", "value": "Outbound", "tone": "brand" },
+                { "id": "smsg-new", "field": "Status", "style": "badge", "op": "eq", "value": "New", "tone": "warning" },
+                { "id": "smsg-replied", "field": "Status", "style": "badge", "op": "eq", "value": "Replied", "tone": "success" },
+                { "id": "smsg-failed", "field": "Status", "style": "badge", "op": "eq", "value": "Failed", "tone": "error" }
+              ],
+              "masterDetail": {
+                "enabled": true,
+                "layout": "tabbed",
+                "maxDepth": 2,
+                "panels": [
+                  {
+                    "id": "smsg-files",
+                    "type": "related-view",
+                    "title": "Attachments",
+                    "relatedEntityName": "MJ_BizApps_SecureMessaging: Message Files",
+                    "foreignKeyField": "SecureMessageID",
+                    "viewType": "Grid",
+                    "maxRows": 50
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "ApprovalStatus": "Approved"
+    },
+    "primaryKey": {
+      "ID": "80B50243-679F-4C69-B13B-6ADA5CC841B7"
+    }
+  }
+]
