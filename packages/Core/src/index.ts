@@ -13,3 +13,7 @@ export type { StoreFileInput, StoreFileContext, StoredFile } from './stores/Arti
 // Config (message backend selection, etc.)
 export { getSecureMessagingConfig, setSecureMessagingConfig, loadSecureMessagingConfig } from './config.js';
 export type { SecureMessagingConfig, MessageBackend } from './config.js';
+
+// Strict participant-only record access policy helpers
+export { CanCallerAccessSecureThread, CanCallerAccessPortalSession, CanCallerAccessPortalMagicLink } from './security/SecureMessagingAccessPolicy.js';
+export type { SecureThreadAccessRecord, PortalSessionAccessRecord, PortalMagicLinkAccessRecord, EffectiveCallerIdentity } from './security/SecureMessagingAccessPolicy.js';

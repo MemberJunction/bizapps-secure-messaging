@@ -2010,7 +2010,7 @@ npx playwright-cli close
 
 ## Release lines
 
-`next` is built on MJ Edge and never publishes. Production releases come from release lines (`lts/<MJ major.minor>`), listed in `release-lines.json`. Land every change on `next` first, then add a `backport lts/X.Y` label (for example `backport lts/6.1`); a PR that adds a migration needs a label for every open line, or its files listed as edge-only in `release-lines.json`. Never open a PR straight into a line or into `main`. Full rules, publishing and the line cut: [guides/RELEASE_LINES.md](guides/RELEASE_LINES.md).
+By default, `next` is built on MJ Edge and never publishes; production releases come from release lines (`lts/<MJ major.minor>`), listed in `release-lines.json`. As a documented exception, the `6.3` (`v7.x`) line currently releases directly from `next` through `main` (`branch: "next"`, `releasesThrough: "main"`), while `lts/6.1` (`v2.x`) is frozen in `lts` mode (`releasesThrough: "branch"`). Land every change on `next` first, then add a `backport lts/X.Y` label (for example `backport lts/6.1`) for any fix that must reach an LTS line; a PR that adds a migration needs a label for every open `lts/*` line, or its files listed as edge-only in `release-lines.json`. Never open a PR straight into an `lts/*` line or into `main`. Full rules, publishing, and the direct-cut path: [guides/RELEASE_LINES.md](guides/RELEASE_LINES.md).
 
 ## Metadata ships as release migrations
 
@@ -2080,3 +2080,20 @@ Use this architectural rubric when deciding where user-authored text or document
 - **Live integration suite**: `pnpm run test:integration:live` (`test-harnesses/integration-live.mjs`) — live CRUD (`SecureThread`, `SecureMessage`, `FileRequest`, `PortalMagicLink`), multi-persona GraphQL wire permissions, and live-LLM Chief of Staff verification.
 - **Screenshot refresh skill**: `.claude/skills/refresh-readme-screenshots/SKILL.md` (mirrored in `.agents/skills/refresh-readme-screenshots/SKILL.md`) and `docs/README_SCREENSHOTS_PLAYBOOK.md`. Run `pnpm run screenshots:refresh` after UI updates.
 - **Public showcase guide**: `docs/SHOWCASE_GUIDE.md`.
+
+---
+
+## L0→L4 Architecture & Desktop/Electron Compatibility
+
+Every Secure Messaging package must stay cleanly layered across **L0→L4** so the same code runs across web Explorer, mobile shells, Electron desktop apps, and standalone portals without host-specific forks:
+
+- **L0 — Domain Runtime (`@mj-biz-apps/secure-messaging-entities`)**: Pure TypeScript (generated entities, `SecureMessagingEngineBase`, validation, state) with zero Angular or DOM dependencies.
+- **L1 — Presentational Widgets**: Inputs in, events out, zero data access or navigation.
+- **L2 — Composite Widgets**: Assemble L1 parts and access data strictly through `ProviderToUse` (`@Input() Provider: IMetadataProvider | null = null`), emitting intent via `@Output()`. Never import `@angular/router`, `NavigationService`, or Explorer host packages below L3.
+- **L3 — Explorer Surfaces**: Thin `BaseResourceComponent` / dashboard shells that own `NavigationService`, `NotifyLoadComplete()`, and host chrome.
+- **L4 — Host Shells (Web Explorer, Mobile, Desktop/Electron, Standalone Portals)**: Runtime containers mounting L1–L3 UI.
+
+### Desktop & Electron Compatibility Rules
+- **External & download links**: Always invoke `window.open(url, '_blank', 'noopener,noreferrer')` (and include `rel="noopener noreferrer"` on `target="_blank"` anchors). This prevents `window.opener` / referrer leakage in browsers and ensures Electron's `setWindowOpenHandler` hands pre-authenticated download URLs cleanly to the OS browser without spawning orphaned renderer windows.
+- **No host-specific storage or URL assumptions**: Persist user preferences through `UserInfoEngine.Instance` (`MJ: User Settings`) — never `localStorage`/`sessionStorage` — and resolve API/storage endpoints via `ProviderToUse` / `GraphQLFileStorageClient` rather than assuming `window.location` origins or routes.
+- **No Node/Electron/server imports in client packages**: Keep `packages/Angular` strictly browser/renderer-safe; never import server-tier packages or Electron/Node APIs directly.

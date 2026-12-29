@@ -127,13 +127,6 @@ describe('Secure Messaging Pluggable Widgets Hygiene & Standards', () => {
     expect(readme).toContain('SecureMessagingActionQueueWidget');
     expect(readme).not.toMatch(trademarkRegex);
 
-    const changeset = readFileSync(
-      resolve(REPO_ROOT, '.changeset/s6-secure-messaging-pluggable-widgets.md'),
-      'utf8',
-    );
-    expect(changeset).toContain('"@mj-biz-apps/secure-messaging-ng": minor');
-    expect(changeset).not.toMatch(trademarkRegex);
-
     const exportFromMatches = [...publicApi.matchAll(/export\s+[\s\S]*?\s+from\s+['"]([^'"]+)['"]/g)].map((m) => m[1]);
     expect(exportFromMatches.length).toBeGreaterThan(0);
     for (const specifier of exportFromMatches) {

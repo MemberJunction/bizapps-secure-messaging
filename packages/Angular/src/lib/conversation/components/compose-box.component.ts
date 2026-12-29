@@ -94,7 +94,7 @@ export interface StagedFile {
             display: flex;
             align-items: center;
             gap: 0.4rem;
-            max-width: 240px;
+            max-width: min(240px, 100%);
             padding: 0.3rem 0.55rem;
             border: 1px solid var(--mj-border-default);
             border-radius: 999px;

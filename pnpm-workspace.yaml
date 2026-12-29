@@ -43,3 +43,27 @@ onlyBuiltDependencies:
 
 packages:
   - 'packages/*'
+
+# Dependency overrides. Workspace-local and never published.
+# @memberjunction/core and @memberjunction/global carry the line range so the graph
+# resolves one copy of each within the 6.3 line.
+overrides:
+  '@angular-devkit/build-angular': '21.2.23'
+  '@angular/animations': '21.2.22'
+  '@angular/build': '21.2.23'
+  '@angular/cdk': '21.2.14'
+  '@angular/cli': '21.2.23'
+  '@angular/common': '21.2.22'
+  '@angular/compiler': '21.2.22'
+  '@angular/compiler-cli': '21.2.22'
+  '@angular/core': '21.2.22'
+  '@angular/elements': '21.2.22'
+  '@angular/forms': '21.2.22'
+  '@angular/localize': '21.2.22'
+  '@angular/platform-browser': '21.2.22'
+  '@angular/platform-browser-dynamic': '21.2.22'
+  '@angular/router': '21.2.22'
+  '@angular/service-worker': '21.2.22'
+  '@types/express': '^5.0.6'
+  '@memberjunction/core': '>=6.3.0-edge.4 <6.4.0'
+  '@memberjunction/global': '>=6.3.0-edge.4 <6.4.0'

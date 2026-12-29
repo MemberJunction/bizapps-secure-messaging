@@ -392,6 +392,8 @@ function escapeSqlLiteral(value: string): string {
     .sm-ap-state-actions {
       display: flex;
       align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
       gap: 10px;
       margin-top: 14px;
     }
@@ -451,9 +453,19 @@ function escapeSqlLiteral(value: string): string {
     }
 
     @media (max-width: 768px) {
-      .sm-ap-drawer {
-        width: 100vw;
+      .sm-ap-drawer,
+      .sm-ap-drawer--maximized {
+        width: 100%;
         border-left: none;
+      }
+
+      .sm-ap-header {
+        padding: 12px 14px;
+        gap: 8px;
+      }
+
+      .sm-ap-state {
+        padding: 24px 16px;
       }
     }
   `],

@@ -1,5 +1,11 @@
 # @mj-biz-apps/secure-messaging-actions
 
+## 2.2.0
+
+### Patch Changes
+
+- @mj-biz-apps/secure-messaging-core@2.2.0
+
 ## 2.1.0
 
 ### Minor Changes
