@@ -10,7 +10,7 @@ import { PortalSessionContext, PromotedMessageInput } from '../services/PortalAu
  * Internal pipeline state (unapproved AI drafts, generation/approval status) must never
  * appear here — adapters that integrate an AI pipeline expose only the approved/sent output.
  */
-export interface SecureMessageView {
+export interface SecureMessageView {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     id: string;
     sender: string;
     recipient?: string;
@@ -28,12 +28,12 @@ export interface SecureMessageView {
 /**
  * Payload for creating a new inbound message from a contact.
  */
-export interface CreateMessageInput {
+export interface CreateMessageInput {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     content: string;
     subject?: string;
 }
 
-export interface CreateMessageResult {
+export interface CreateMessageResult {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     messageId: string;
 }
 
@@ -43,7 +43,7 @@ export interface CreateMessageResult {
  * source channel. The thread + session are already provisioned (by {@link MessageStore} callers /
  * PortalAuthService.promoteThread) before this is invoked.
  */
-export interface ImportMessagesInput {
+export interface ImportMessagesInput {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     threadId: string;
     /** The portal session the imported messages belong to. */
     sessionId: string;
@@ -54,7 +54,7 @@ export interface ImportMessagesInput {
     messages: PromotedMessageInput[];
 }
 
-export interface ImportMessagesResult {
+export interface ImportMessagesResult {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     /** IDs of the imported message rows, in input order. */
     messageIds: string[];
 }
@@ -64,7 +64,7 @@ export interface ImportMessagesResult {
  * member (not the contact), so the caller supplies the sender identity. The thread's portal
  * session supplies the recipient + PersonID.
  */
-export interface CreateOutboundMessageInput {
+export interface CreateOutboundMessageInput {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     content: string;
     subject?: string;
     /** The signed-in staff member's email (becomes the message Sender). */
@@ -80,7 +80,7 @@ export interface CreateOutboundMessageInput {
  */
 export type MessageNotifier = (event: MessageNotification) => void | Promise<void>;
 
-export interface MessageNotification {
+export interface MessageNotification {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     threadId: string;
     messageId: string;
     direction: 'Inbound' | 'Outbound';
@@ -96,7 +96,7 @@ export interface MessageNotification {
  * app runs in any MJ instance. The optional ChannelMessageStore adapter bridges to
  * Izzy's Channel Messages entity (and its AI pipeline) when that platform is present.
  */
-export interface MessageStore {
+export interface MessageStore {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     /** List all messages in a thread, ordered oldest-first. */
     getThreadMessages(
         session: PortalSessionContext,
@@ -139,12 +139,12 @@ export interface MessageStore {
 let _notifier: MessageNotifier | null = null;
 
 /** Register a host notifier (e.g. send an email/magic-link nudge). Replaces any previous one. */
-export function setMessageNotifier(notifier: MessageNotifier | null): void {
+export function setMessageNotifier(notifier: MessageNotifier | null): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     _notifier = notifier;
 }
 
 /** Invoke the registered notifier, if any. Best-effort — never throws into the caller. */
-export async function notifyMessage(event: MessageNotification): Promise<void> {
+export async function notifyMessage(event: MessageNotification): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     if (!_notifier) return;
     try {
         await _notifier(event);

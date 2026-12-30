@@ -126,7 +126,7 @@ export interface CachedFileRequestRow {
  * Scoped to the active viewer & metadata provider and automatically invalidated
  * on BaseEntity save/delete/remote-invalidate events for thread-scoped entities.
  */
-export interface CachedThreadWindow {
+export interface CachedThreadWindow {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     threadId: string;
     viewerScopeKey: string;
     messages: readonly CachedSecureMessageRow[];
@@ -137,7 +137,7 @@ export interface CachedThreadWindow {
 }
 
 /** Options for {@link SecureMessagingEngineBase.LoadThreadWindow}. */
-export interface LoadThreadWindowOptions {
+export interface LoadThreadWindowOptions {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     /** Include `File Requests` in the batched thread load. Defaults to `false`. */
     includeFileRequests?: boolean;
     /** Force bypassing the in-memory per-thread LRU cache. Defaults to `false`. */

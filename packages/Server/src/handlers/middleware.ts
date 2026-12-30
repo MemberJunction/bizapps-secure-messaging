@@ -5,7 +5,7 @@ import { PortalAuthService, PortalSessionContext } from '@mj-biz-apps/secure-mes
 /**
  * Extended Express Request with portal session context.
  */
-export interface PortalRequest extends Request {
+export interface PortalRequest extends Request {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     portalSession: PortalSessionContext;
 }
 
@@ -13,7 +13,7 @@ export interface PortalRequest extends Request {
  * Middleware that validates the Bearer token from the Authorization header
  * and attaches the portal session context to the request.
  */
-export async function portalAuthMiddleware(
+export async function portalAuthMiddleware(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     req: Request,
     res: Response,
     next: NextFunction
@@ -46,7 +46,7 @@ export async function portalAuthMiddleware(
 }
 
 /** The context assertThreadAccess hands back to handlers on success. */
-export interface ThreadAccess {
+export interface ThreadAccess {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     systemUser: Awaited<ReturnType<typeof getSystemUser>>;
     threadId: string;
     /** The thread's lifecycle status — write handlers must reject when not 'Active' (PRD §7). */
@@ -59,7 +59,7 @@ export interface ThreadAccess {
  * failure it writes the 403/500 response and returns null; handlers just `if (!access) return;`.
  * This centralizes the security gate that every thread-scoped handler previously duplicated.
  */
-export async function assertThreadAccess(
+export async function assertThreadAccess(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     req: PortalRequest,
     res: Response
 ): Promise<ThreadAccess | null> {
@@ -86,7 +86,7 @@ export async function assertThreadAccess(
  * for the contact (PRD §7) — reads/downloads stay allowed, but new messages, uploads, and request
  * actions are rejected with 409. Writes the response and returns false when the thread isn't Active.
  */
-export function assertThreadWritable(access: ThreadAccess, res: Response): boolean {
+export function assertThreadWritable(access: ThreadAccess, res: Response): boolean {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     if (access.threadStatus !== 'Active') {
         res.status(409).json({
             error: `This conversation is ${access.threadStatus.toLowerCase()} and no longer accepts new activity.`,

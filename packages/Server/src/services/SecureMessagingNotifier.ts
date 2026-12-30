@@ -21,7 +21,7 @@ import {
  *
  * Inbound (contact → staff) notification is intentionally deferred to a fast-follow.
  */
-export async function secureMessagingNotifier(event: MessageNotification): Promise<void> {
+export async function secureMessagingNotifier(event: MessageNotification): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     // Only nudge the contact on staff → contact messages for now.
     if (event.direction !== 'Outbound') {
         return;

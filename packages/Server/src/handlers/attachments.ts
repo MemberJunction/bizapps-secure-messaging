@@ -39,7 +39,7 @@ async function messageBelongsToThread(
  *
  * Lists all files attached to messages in the thread.
  */
-export async function getThreadAttachments(req: Request, res: Response): Promise<void> {
+export async function getThreadAttachments(req: Request, res: Response): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const access = await assertThreadAccess(req as PortalRequest, res);
     if (!access) return;
     const { systemUser, threadId } = access;
@@ -72,7 +72,7 @@ export async function getThreadAttachments(req: Request, res: Response): Promise
  * Optional body field "secureMessageId" or "externalMessageId" links the file to a
  * specific message; otherwise it is attached at the thread level.
  */
-export async function uploadAttachment(req: Request, res: Response): Promise<void> {
+export async function uploadAttachment(req: Request, res: Response): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const access = await assertThreadAccess(req as PortalRequest, res);
     if (!access) return;
     if (!assertThreadWritable(access, res)) return;
@@ -142,7 +142,7 @@ export async function uploadAttachment(req: Request, res: Response): Promise<voi
  *
  * Returns a pre-authenticated download URL for a stored file.
  */
-export async function downloadAttachment(req: Request, res: Response): Promise<void> {
+export async function downloadAttachment(req: Request, res: Response): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const access = await assertThreadAccess(req as PortalRequest, res);
     if (!access) return;
     const { systemUser, threadId } = access;

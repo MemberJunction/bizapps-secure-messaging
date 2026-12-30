@@ -67,7 +67,7 @@ interface ArtifactTypeLookupRow {
 }
 
 export async function LoadWorld(ctx: IntegrationCheckContext): Promise<WorldIds> {
-    const staff = StaffOf(ctx);
+    const staff = staffOf(ctx);
 
     // 1. Organizations (4 distinct tenants)
     const organizations: Record<WorldOrgKey, string> = {
@@ -111,7 +111,7 @@ export async function LoadWorld(ctx: IntegrationCheckContext): Promise<WorldIds>
                 entity.Status = t.status;
                 entity.SourceChannel = t.sourceChannel;
                 entity.CreatedByUserID = staff.id;
-                entity.LastMessageAt = HoursAgo(t.lastMessageOffsetHours);
+                entity.LastMessageAt = hoursAgo(t.lastMessageOffsetHours);
                 entity.IsDeleted = false;
             },
         );
@@ -129,7 +129,7 @@ export async function LoadWorld(ctx: IntegrationCheckContext): Promise<WorldIds>
                 entity.ContactID = contactID;
                 entity.TokenHash = HashToken(p.token);
                 entity.Status = p.sessionStatus;
-                entity.ExpiresAt = DaysFromNow(p.sessionExpiresOffsetDays);
+                entity.ExpiresAt = daysFromNow(p.sessionExpiresOffsetDays);
                 entity.LastAccessedAt = new Date();
             },
         );
@@ -158,10 +158,10 @@ export async function LoadWorld(ctx: IntegrationCheckContext): Promise<WorldIds>
                 entity.Sender = inbound ? person.Email : staff.email;
                 entity.Recipient = inbound ? staff.email : person.Email;
                 entity.Subject = null;
-                entity.Content = WorldContent(m.key, m.body);
+                entity.Content = worldContent(m.key, m.body);
                 entity.IsSecure = true;
                 entity.Status = m.status;
-                entity.ReceivedAt = HoursAgo(m.receivedOffsetHours);
+                entity.ReceivedAt = hoursAgo(m.receivedOffsetHours);
                 entity.IsStarred = m.starred;
                 entity.IsImported = m.imported;
                 entity.SourceChannel = m.sourceChannel;
@@ -245,8 +245,8 @@ export async function LoadWorld(ctx: IntegrationCheckContext): Promise<WorldIds>
                 entity.Instructions = fr.instructions;
                 entity.Status = fr.status;
                 entity.RequestedByUserID = staff.id;
-                entity.DueAt = DaysFromNow(fr.dueOffsetDays);
-                entity.FulfilledAt = fr.fulfilledOffsetHours !== null ? HoursAgo(fr.fulfilledOffsetHours) : null;
+                entity.DueAt = daysFromNow(fr.dueOffsetDays);
+                entity.FulfilledAt = fr.fulfilledOffsetHours !== null ? hoursAgo(fr.fulfilledOffsetHours) : null;
             },
         );
     }
@@ -263,7 +263,7 @@ export async function LoadWorld(ctx: IntegrationCheckContext): Promise<WorldIds>
                 entity.TokenHash = tokenHash;
                 entity.Status = ml.status;
                 entity.ExpiresAt = new Date(Date.now() + ml.expiresOffsetMinutes * 60_000);
-                entity.UsedAt = ml.usedOffsetHours !== null ? HoursAgo(ml.usedOffsetHours) : null;
+                entity.UsedAt = ml.usedOffsetHours !== null ? hoursAgo(ml.usedOffsetHours) : null;
                 entity.DeepLinkThreadID = threads[ml.threadKey];
             },
         );
@@ -290,15 +290,15 @@ export function HashToken(raw: string): string {
     return createHash('sha256').update(raw).digest('hex');
 }
 
-function HoursAgo(hours: number): Date {
+function hoursAgo(hours: number): Date {
     return new Date(Date.now() - hours * 3_600_000);
 }
 
-function DaysFromNow(days: number): Date {
+function daysFromNow(days: number): Date {
     return new Date(Date.now() + days * 86_400_000);
 }
 
-function StaffOf(ctx: IntegrationCheckContext): { id: string; email: string; name: string } {
+function staffOf(ctx: IntegrationCheckContext): { id: string; email: string; name: string } {
     const id = ctx.User?.ID;
     Assert(!!id, 'integration user missing — cannot stamp CreatedByUserID');
     return {
@@ -308,7 +308,7 @@ function StaffOf(ctx: IntegrationCheckContext): { id: string; email: string; nam
     };
 }
 
-function WorldContent(key: string, body: string): string {
+function worldContent(key: string, body: string): string {
     return `<!--sm-world:${key}-->\n${body}`;
 }
 

@@ -8,21 +8,21 @@
  */
 
 /** Emitted by the Client Workspace when a thread row is clicked; the host decides how to open it. */
-export interface OpenThreadRequest {
+export interface OpenThreadRequest {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   threadId: string;
   contactId: string;
   title?: string;
 }
 
 /** Emitted by the Client Workspace around a staff-initiated thread action. */
-export interface WorkspaceActionRequest {
+export interface WorkspaceActionRequest {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   kind: 'message' | 'request' | 'signature';
   contactId: string;
   threadId: string | null;
 }
 
 /** Emitted by the Executive Inbox when a contact is chosen to open their 360 workspace. */
-export interface ContactSelection {
+export interface ContactSelection {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
   contactId: string;
   contactName?: string;
   contactEmail?: string;

@@ -562,7 +562,7 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
   private _contactName = '';
   /** Avatar initials, precomputed in the contactName setter so the template binds a stable
    * value (avoids NG0100 when contactName resolves async from '' → a real name). */
-  initials = '?';
+  initials = '?';  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   @Input()
   set contactName(value: string) {
     this._contactName = value || '';
@@ -570,13 +570,13 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
   }
   get contactName(): string { return this._contactName; }
   @Input() contactEmail = '';
-  @Input() contactTitle = '';
-  @Input() contactPhone = '';
+  @Input() contactTitle = '';  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+  @Input() contactPhone = '';  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 
   /** Embeddability knobs (defaults preserve standalone behavior). */
-  @Input() initialMode: 'basic' | 'advanced' | null = null;   // overrides the persisted preference
-  @Input() suppressToasts = false;                            // host owns user feedback
-  @Input() persistModePreference = true;                      // disable persisted UserInfoEngine preference when embedded multiple times
+  @Input() initialMode: 'basic' | 'advanced' | null = null;   // overrides the persisted preference; case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+  @Input() suppressToasts = false;                            // host owns user feedback; case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+  @Input() persistModePreference = true;                      // disable persisted UserInfoEngine preference when embedded multiple times; case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 
   /** Optional metadata provider override for multi-provider Angular hosts. */
   @Input() Provider: IMetadataProvider | null = null;
@@ -590,40 +590,40 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
   }
 
   /** The most recently issued magic link (surfaced for staff to copy/send). Empty when none. */
-  newLink = '';
+  newLink = '';  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 
   /** Host-coordination events (consumed by SecureMessagingResource in standalone, or an external host). */
-  @Output() openThreadRequested = new EventEmitter<OpenThreadRequest>();
-  @Output() actionRequested = new EventEmitter<WorkspaceActionRequest>();
-  @Output() actionCompleted = new EventEmitter<WorkspaceActionRequest>();
-  @Output() modeChanged = new EventEmitter<'basic' | 'advanced'>();
-  @Output() closeRequested = new EventEmitter<void>();
+  @Output() openThreadRequested = new EventEmitter<OpenThreadRequest>();  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+  @Output() actionRequested = new EventEmitter<WorkspaceActionRequest>();  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+  @Output() actionCompleted = new EventEmitter<WorkspaceActionRequest>();  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+  @Output() modeChanged = new EventEmitter<'basic' | 'advanced'>();  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+  @Output() closeRequested = new EventEmitter<void>();  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 
-  mode: WorkspaceMode = 'basic';
-  tab: WorkspaceTab = 'threads';
-  loading = true;
+  mode: WorkspaceMode = 'basic';  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+  tab: WorkspaceTab = 'threads';  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+  loading = true;  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 
-  threads: ThreadRow[] = [];
-  requests: RequestRow[] = [];
+  threads: ThreadRow[] = [];  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+  requests: RequestRow[] = [];  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   /** ID of the file request currently being cancelled (drives the button spinner). */
-  cancellingId: string | null = null;
-  docs: DocRow[] = [];
-  audit: AuditEvent[] = [];
+  cancellingId: string | null = null;  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+  docs: DocRow[] = [];  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+  audit: AuditEvent[] = [];  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 
-  session: SessionInfo = { id: null, status: 'None', tokenMasked: '—', expiresLabel: '—', lastAccessLabel: '—' };
-  sessionBusy = false;
+  session: SessionInfo = { id: null, status: 'None', tokenMasked: '—', expiresLabel: '—', lastAccessLabel: '—' };  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+  sessionBusy = false;  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 
   /** Open mode for the shared action panel (Request files / Send for signature); null = closed. */
-  actionPanel: 'request' | 'signature' | null = null;
+  actionPanel: 'request' | 'signature' | null = null;  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 
   /** Active MJ Doc being previewed in-place from the Documents tab. */
-  previewDoc: DocRow | null = null;
-  previewTriggerElement: HTMLElement | null = null;
+  previewDoc: DocRow | null = null;  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+  previewTriggerElement: HTMLElement | null = null;  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 
-  stats = { openThreads: 0, pendingRequests: 0, awaitingSignature: 0, filesShared: 0 };
+  stats = { openThreads: 0, pendingRequests: 0, awaitingSignature: 0, filesShared: 0 };  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 
-  toastMsg = '';
-  toastShown = false;
+  toastMsg = '';  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+  toastShown = false;  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** Thread IDs belonging to this contact's portal sessions. */
@@ -672,7 +672,7 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
       this.tab = 'overview';
     }
   }
-  toggleMode(): void {
+  toggleMode(): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const advanced = this.mode !== 'advanced';
     if (this.persistModePreference) {
       try {
@@ -685,14 +685,14 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
     this.modeChanged.emit(advanced ? 'advanced' : 'basic');
     this.toast(advanced ? 'Advanced mode on — session, compliance & audit shown' : 'Back to the basic view');
   }
-  setTab(t: WorkspaceTab): void {
+  setTab(t: WorkspaceTab): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     if (this.mode !== 'advanced' && ADVANCED_TABS.includes(t)) return; // guard hidden tabs
     this.tab = t;
     this.cdr.markForCheck();
   }
 
   /** Return to the Executive Inbox (the host/coordinator clears the contact context). */
-  back(): void {
+  back(): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     this.closeRequested.emit();
   }
 
@@ -717,7 +717,7 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
 
   /** The thread the shared action panel targets — the contact's newest thread (v2: sessions are
    *  per-contact, so the action panel is scoped to a thread, not the session). */
-  get activeThreadId(): string | null {
+  get activeThreadId(): string | null {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     return this.threadIds[0] ?? null;
   }
 
@@ -999,7 +999,7 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
    * Staff close-out of a Pending file request (PRD §7). Sets Status = Cancelled via the entity
    * layer — the request then drops out of the contact's action strip and collapses to history.
    */
-  async cancelRequest(r: RequestRow): Promise<void> {
+  async cancelRequest(r: RequestRow): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     if (r.kind !== 'file' || r.status !== 'Pending' || this.cancellingId) return;
     if (!confirm(`Cancel the request "${r.title}"? The contact will no longer be asked for it.`)) return;
     this.cancellingId = r.id;
@@ -1057,7 +1057,7 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
 
   /* ───────── Session actions ───────── */
 
-  async sendNewLink(): Promise<void> {
+  async sendNewLink(): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     if (!this.session.id) return;
     this.sessionBusy = true;
     try {
@@ -1096,7 +1096,7 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
     return SecureMessagingEngineBase.Instance.ResolveActionId(name, undefined, this.ProviderToUse);
   }
 
-  async revoke(): Promise<void> {
+  async revoke(): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     if (!this.session.id || this.session.status === 'Revoked') return;
     if (!confirm('Revoke this contact’s secure session? They will need a new magic link to return.')) return;
     this.sessionBusy = true;
@@ -1122,7 +1122,7 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
   }
 
   /** Copy the most recently issued magic link to the clipboard. */
-  copyNewLink(): void {
+  copyNewLink(): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     if (this.newLink && navigator.clipboard) {
       void navigator.clipboard.writeText(this.newLink);
       this.toast('Magic link copied');
@@ -1137,7 +1137,7 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
    *   3. dev default — the widget dev server on :4400.
    * Trailing slashes are trimmed so the link never doubles `//`.
    */
-  selectInputText(event: FocusEvent): void {
+  selectInputText(event: FocusEvent): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const target = event.target;
     if (target instanceof HTMLInputElement) {
       target.select();
@@ -1169,7 +1169,7 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
   /* ───────── Documents ───────── */
 
   /** Resolves the native `<mj-row>` element for a document row to support keyboard focus restoration. */
-  resolveDocRowElement(docId: string): HTMLElement | null {
+  resolveDocRowElement(docId: string): HTMLElement | null {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const match = this.docRowRefs?.find(
       (ref) => ref.nativeElement.getAttribute('data-doc-id') === docId,
     );
@@ -1183,7 +1183,7 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
     return null;
   }
 
-  openDoc(d: DocRow, trigger?: Event | HTMLElement | null): void {
+  openDoc(d: DocRow, trigger?: Event | HTMLElement | null): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const artifactId = d.artifactId?.trim() || null;
     if (artifactId) {
       let triggerEl: HTMLElement | null = null;
@@ -1202,7 +1202,7 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
     void this.downloadDoc(d);
   }
 
-  closeDocPreview(): void {
+  closeDocPreview(): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     if (!this.previewDoc) return;
     const trigger = this.previewTriggerElement;
     this.previewDoc = null;
@@ -1214,13 +1214,13 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
     }
   }
 
-  onPreviewDownloadRequested(): void {
+  onPreviewDownloadRequested(): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     if (this.previewDoc) {
       void this.downloadDoc(this.previewDoc);
     }
   }
 
-  async downloadDoc(d: DocRow): Promise<void> {
+  async downloadDoc(d: DocRow): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     if (!d.fileId) { this.toast('No stored file for this document'); return; }
     try {
       const rv = RunView.FromMetadataProvider(this.ProviderToUse);
@@ -1251,7 +1251,7 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
     }
   }
 
-  openThread(t: ThreadRow): void {
+  openThread(t: ThreadRow): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     // Hand the thread to the host (coordinator or external) to open in a conversation view.
     if (this.openThreadRequested.observed) {
       this.openThreadRequested.emit({ threadId: t.threadId, contactId: this.contactId, title: t.title });
@@ -1260,7 +1260,7 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
     }
   }
 
-  act(kind: 'message' | 'request' | 'signature'): void {
+  act(kind: 'message' | 'request' | 'signature'): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     // Notify the host of the intent (lets it observe/override; harmless if unobserved).
     this.actionRequested.emit({ kind, contactId: this.contactId, threadId: this.activeThreadId });
 
@@ -1277,7 +1277,7 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
   }
 
   /** Called when the shared action panel completes; refresh requests so the new row shows. */
-  onActionDone(): void {
+  onActionDone(): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const kind = this.actionPanel; // 'request' | 'signature'
     this.actionPanel = null;
     // Reload the affected data, then recompute stats + re-render so the Requests &
@@ -1291,16 +1291,16 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
     this.toast('Done.');
   }
 
-  closeActionPanel(): void {
+  closeActionPanel(): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     this.actionPanel = null;
   }
 
   /* ───────── Presentation helpers ───────── */
 
-  get sessionPillClass(): string {
+  get sessionPillClass(): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     return this.session.status === 'Revoked' ? 'revoked' : this.session.status === 'Expired' ? 'expired' : '';
   }
-  get sessionBadgeTone(): string {
+  get sessionBadgeTone(): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     switch (this.session.status) {
       case 'Active': return 'success';
       case 'Revoked': return 'error';
@@ -1308,7 +1308,7 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
       default: return 'neutral';
     }
   }
-  get sessionPillLabel(): string {
+  get sessionPillLabel(): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     switch (this.session.status) {
       case 'Active': return 'Secure session active';
       case 'Revoked': return 'Session revoked';
@@ -1316,14 +1316,14 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
       default: return 'No active session';
     }
   }
-  get sessionIcon(): string {
+  get sessionIcon(): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     return this.session.status === 'Active' ? 'fa-circle-check' : this.session.status === 'Revoked' ? 'fa-ban' : 'fa-clock';
   }
-  get sessionTextClass(): string {
+  get sessionTextClass(): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     return this.session.status === 'Active' ? 'ok' : this.session.status === 'Revoked' ? 'bad' : 'warn';
   }
 
-  badgeTone(cls: string): string {
+  badgeTone(cls: string): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     switch (cls) {
       case 'badge-done':
       case 'badge-replied':
@@ -1353,11 +1353,11 @@ export class SecureMessagingClientWorkspaceComponent implements OnInit {
       .trim();
   }
 
-  openRequests(): RequestRow[] {
+  openRequests(): RequestRow[] {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     return this.requests.filter(r => r.badge.cls !== 'badge-done' && r.badge.cls !== 'badge-cancelled');
   }
 
-  docIcon(d: DocRow): string {
+  docIcon(d: DocRow): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     if (d.iconClass === 'ic-pdf') return 'fa-file-pdf';
     if (d.iconClass === 'ic-xls') return 'fa-file-excel';
     if (d.iconClass === 'ic-img') return 'fa-file-image';

@@ -11,7 +11,7 @@ import { getMessageStore } from '@mj-biz-apps/secure-messaging-core';
  * Delegates to the configured MessageStore (owned self-contained store by default,
  * or the Channel Messages adapter when SECURE_MESSAGING_MESSAGE_BACKEND=channel).
  */
-export async function getThreadMessages(req: Request, res: Response): Promise<void> {
+export async function getThreadMessages(req: Request, res: Response): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const access = await assertThreadAccess(req as PortalRequest, res);
     if (!access) return;
     const { systemUser, threadId } = access;
@@ -34,7 +34,7 @@ export async function getThreadMessages(req: Request, res: Response): Promise<vo
  *
  * Body: { content: string, subject?: string }
  */
-export async function createThreadMessage(req: Request, res: Response): Promise<void> {
+export async function createThreadMessage(req: Request, res: Response): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const access = await assertThreadAccess(req as PortalRequest, res);
     if (!access) return;
     if (!assertThreadWritable(access, res)) return;

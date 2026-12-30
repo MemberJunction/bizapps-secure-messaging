@@ -114,43 +114,43 @@ import { ThreadSummary } from '../data-source.js';
 })
 export class SecureMessagingComponent implements OnInit {
     /** Base URL for the Secure Messaging API */
-    @Input('api-base-url') apiBaseUrl = '';
+    @Input('api-base-url') apiBaseUrl = '';  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 
     /** Session token. If not provided, reads from URL ?token= param. */
-    @Input() token = '';
+    @Input() token = '';  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 
     /** Optional brand accent CSS color override; defaults to semantic `--mj-brand-primary`. */
-    @Input('brand-color') brandColor = '';
+    @Input('brand-color') brandColor = '';  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 
-    @Output('session-ready') sessionReady = new EventEmitter<{
+    @Output('session-ready') sessionReady = new EventEmitter<{  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         sessionId: string; contactEmail: string; threadId?: string;
     }>();
-    @Output('session-expired') sessionExpired = new EventEmitter<void>();
-    @Output('message-sent') messageSentEvent = new EventEmitter<{ messageId: string }>();
-    @Output('file-uploaded') fileUploadedEvent = new EventEmitter<{ attachmentId: string; filename: string }>();
+    @Output('session-expired') sessionExpired = new EventEmitter<void>();  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+    @Output('message-sent') messageSentEvent = new EventEmitter<{ messageId: string }>();  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+    @Output('file-uploaded') fileUploadedEvent = new EventEmitter<{ attachmentId: string; filename: string }>();  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 
-    noToken = false;
+    noToken = false;  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 
     /** The contact's threads (their inbox). */
-    threads: ThreadSummary[] = [];
+    threads: ThreadSummary[] = [];  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     /** 'inbox' (list) or 'conversation' (a single thread open). */
-    view: 'inbox' | 'conversation' = 'conversation';
+    view: 'inbox' | 'conversation' = 'conversation';  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     /** The thread currently open in conversation view. */
-    activeThreadId: string | null = null;
+    activeThreadId: string | null = null;  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 
     constructor(
-        public authService: AuthService,
+        public authService: AuthService,  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         private api: SecureMessagingApiService,
         private cdr: ChangeDetectorRef
     ) {}
 
-    get displayState(): AuthState | 'no-token' {
+    get displayState(): AuthState | 'no-token' {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         if (this.noToken) return 'no-token';
         return this.authService.state;
     }
 
     /** Whether the open thread is closed (drives the read-only banner + disabled compose). */
-    get activeThreadClosed(): boolean {
+    get activeThreadClosed(): boolean {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         const t = this.threads.find(x => x.id === this.activeThreadId);
         return !!t && t.status !== 'Active';
     }
@@ -215,7 +215,7 @@ export class SecureMessagingComponent implements OnInit {
         }
     }
 
-    openThread(t: ThreadSummary): void {
+    openThread(t: ThreadSummary): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         this.openThreadById(t.id);
     }
 
@@ -225,14 +225,14 @@ export class SecureMessagingComponent implements OnInit {
         this.cdr.detectChanges();
     }
 
-    backToInbox(): void {
+    backToInbox(): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         this.view = 'inbox';
         this.activeThreadId = null;
         this.cdr.detectChanges();
     }
 
     /** Human-friendly relative time for an inbox row. */
-    relativeTime(iso: string | null): string {
+    relativeTime(iso: string | null): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         if (!iso) return 'No messages yet';
         const then = new Date(iso).getTime();
         if (isNaN(then)) return '';

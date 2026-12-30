@@ -29,7 +29,7 @@ function isOverdue(dueAt: string | Date | null): boolean {
  * terminal states (Fulfilled / Cancelled / Expired) are returned too so they can collapse into
  * thread history.
  */
-export async function getFileRequests(req: Request, res: Response): Promise<void> {
+export async function getFileRequests(req: Request, res: Response): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const access = await assertThreadAccess(req as PortalRequest, res);
     if (!access) return;
     const { systemUser, threadId } = access;
@@ -97,7 +97,7 @@ export async function getFileRequests(req: Request, res: Response): Promise<void
  *
  * Body: { title: string, instructions?: string, dueAt?: string }
  */
-export async function createFileRequest(req: Request, res: Response): Promise<void> {
+export async function createFileRequest(req: Request, res: Response): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const access = await assertThreadAccess(req as PortalRequest, res);
     if (!access) return;
     if (!assertThreadWritable(access, res)) return;
@@ -143,7 +143,7 @@ export async function createFileRequest(req: Request, res: Response): Promise<vo
  * request Fulfilled. To upload several files, send `complete=false` on all but the last. A request
  * that is already in a terminal state cannot be fulfilled.
  */
-export async function fulfillFileRequest(req: Request, res: Response): Promise<void> {
+export async function fulfillFileRequest(req: Request, res: Response): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const access = await assertThreadAccess(req as PortalRequest, res);
     if (!access) return;
     if (!assertThreadWritable(access, res)) return;

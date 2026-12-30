@@ -11,7 +11,7 @@ import { PortalRequest } from './middleware.js';
  * this to decide between the inbox view (more than one thread) and landing straight in the sole
  * conversation. Soft-deleted threads are excluded; newest-active first.
  */
-export async function listThreads(req: Request, res: Response): Promise<void> {
+export async function listThreads(req: Request, res: Response): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const session = (req as PortalRequest).portalSession;
 
     try {

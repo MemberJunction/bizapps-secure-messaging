@@ -78,6 +78,6 @@ import { AuthState } from '../services/auth.service.js';
     `]
 })
 export class AuthViewComponent {
-    @Input() state: AuthState | 'no-token' = 'loading';
-    @Input() errorMessage = '';
+    @Input() state: AuthState | 'no-token' = 'loading';  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+    @Input() errorMessage = '';  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 }

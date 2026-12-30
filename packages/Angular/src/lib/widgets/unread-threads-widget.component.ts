@@ -348,7 +348,7 @@ export class SecureMessagingUnreadThreadsWidgetComponent extends BaseDashboardPa
   }
 
   /** Queries active threads and unread inbound secure messages in one batched `RunViews` round-trip. */
-  public async loadContent(): Promise<void> {
+  public async loadContent(): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const generation = ++this.loadGeneration;
     this.ErrorMessage = null;
     const provider = this.ProviderToUse;

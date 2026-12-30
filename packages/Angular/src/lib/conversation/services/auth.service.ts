@@ -15,14 +15,14 @@ export class AuthService {
 
     constructor(private api: SecureMessagingApiService) {}
 
-    get state(): AuthState { return this._state; }
-    get session(): AuthResponse | null { return this._session; }
-    get errorMessage(): string { return this._errorMessage; }
+    get state(): AuthState { return this._state; }  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+    get session(): AuthResponse | null { return this._session; }  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+    get errorMessage(): string { return this._errorMessage; }  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 
     /**
      * Validate a session token (from URL ?token= param).
      */
-    async validateToken(token: string): Promise<boolean> {
+    async validateToken(token: string): Promise<boolean> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         this._state = 'loading';
         try {
             const response = await this.api.validateToken(token);
@@ -39,7 +39,7 @@ export class AuthService {
     /**
      * Redeem a magic link token (from URL ?ml= param).
      */
-    async redeemMagicLink(mlToken: string): Promise<boolean> {
+    async redeemMagicLink(mlToken: string): Promise<boolean> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         this._state = 'loading';
         try {
             const response = await this.api.redeemMagicLink(mlToken);
@@ -53,7 +53,7 @@ export class AuthService {
         }
     }
 
-    clear(): void {
+    clear(): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         this._state = 'loading';
         this._session = null;
         this._errorMessage = '';

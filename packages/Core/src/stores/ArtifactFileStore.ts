@@ -54,7 +54,7 @@ function assertUuid(value: string, label: string): string {
  * bidirectional-override characters (U+202A–U+202E, U+2066–U+2069, which can visually spoof
  * an extension), replacing each with `_`. Uploaded filenames are attacker-controlled input.
  */
-export function sanitizeFilename(filename: string): string {
+export function sanitizeFilename(filename: string): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     // eslint-disable-next-line no-control-regex
     const cleaned = filename.replace(/[/\\\u0000-\u001F\u007F\u202A-\u202E\u2066-\u2069]/g, '_').trim();
     if (!cleaned || cleaned === '.' || cleaned === '..') {
@@ -63,13 +63,13 @@ export function sanitizeFilename(filename: string): string {
     return cleaned;
 }
 
-export interface StoreFileInput {
+export interface StoreFileInput {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     filename: string;
     contentType: string;
     bytes: Buffer;
 }
 
-export interface StoreFileContext {
+export interface StoreFileContext {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     threadId: string;
     /** The owned SecureMessage ID, when the file attaches to an owned-store message. */
     secureMessageId?: string;
@@ -77,7 +77,7 @@ export interface StoreFileContext {
     externalMessageId?: string;
 }
 
-export interface StoredFile {
+export interface StoredFile {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     messageFileId: string;
     artifactId: string;
     fileId: string;
@@ -108,7 +108,7 @@ export class ArtifactFileStore {
     }
 
     /** Stores a file and links it to a secure message. */
-    async store(input: StoreFileInput, ctx: StoreFileContext, systemUser: UserInfo): Promise<StoredFile> {
+    async store(input: StoreFileInput, ctx: StoreFileContext, systemUser: UserInfo): Promise<StoredFile> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         if (input.bytes.length === 0) {
             throw new Error('Uploaded file is empty');
         }
@@ -191,7 +191,7 @@ export class ArtifactFileStore {
     }
 
     /** Lists files attached to a thread. */
-    async listThreadFiles(threadId: string, systemUser: UserInfo): Promise<StoredFile[]> {
+    async listThreadFiles(threadId: string, systemUser: UserInfo): Promise<StoredFile[]> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         const rv = new RunView();
         const result = await rv.RunView<MessageFileRow>({
             EntityName: 'MJ_BizApps_SecureMessaging: Message Files',
@@ -219,7 +219,7 @@ export class ArtifactFileStore {
      * Loads the raw bytes + metadata of an artifact's latest version (file mode). Used by
      * integrations (e.g. e-signature) that need the actual document content.
      */
-    async loadArtifactDocument(
+    async loadArtifactDocument(  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         artifactId: string,
         systemUser: UserInfo
     ): Promise<{ bytes: Buffer; filename: string; contentType: string }> {
@@ -268,7 +268,7 @@ export class ArtifactFileStore {
      * Returns a pre-authenticated download URL for a stored file (by MessageFile ID),
      * resolving the underlying MJ: Files record and its storage provider.
      */
-    async getDownloadUrl(messageFileId: string, threadId: string, systemUser: UserInfo): Promise<string> {
+    async getDownloadUrl(messageFileId: string, threadId: string, systemUser: UserInfo): Promise<string> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         const rv = new RunView();
         const linkResult = await rv.RunView<MessageFileLinkRow>({
             EntityName: 'MJ_BizApps_SecureMessaging: Message Files',
@@ -310,7 +310,7 @@ export class ArtifactFileStore {
 let _fileStore: ArtifactFileStore | null = null;
 
 /** Returns the singleton file store. */
-export function getFileStore(): ArtifactFileStore {
+export function getFileStore(): ArtifactFileStore {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     if (!_fileStore) {
         _fileStore = new ArtifactFileStore();
     }

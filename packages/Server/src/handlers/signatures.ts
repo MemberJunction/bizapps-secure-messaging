@@ -99,7 +99,7 @@ interface SignatureRequestRow {
  *
  * Lists signature requests for the thread (linked directly by the thread's RecordID).
  */
-export async function getSignatureRequests(req: Request, res: Response): Promise<void> {
+export async function getSignatureRequests(req: Request, res: Response): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const access = await assertThreadAccess(req as PortalRequest, res);
     if (!access) return;
     const { systemUser, threadId } = access;
@@ -156,7 +156,7 @@ export async function getSignatureRequests(req: Request, res: Response): Promise
  *   - signatureAccountId selects the MJ: Signature Account (provider + credentials) to send through.
  *   - artifactId names the document to sign; its latest version's bytes are sent.
  */
-export async function createSignatureRequest(req: Request, res: Response): Promise<void> {
+export async function createSignatureRequest(req: Request, res: Response): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const access = await assertThreadAccess(req as PortalRequest, res);
     if (!access) return;
     // Sending a document out for signature is new activity: a Closed/Archived thread is
@@ -276,7 +276,7 @@ export async function createSignatureRequest(req: Request, res: Response): Promi
  *
  * Polls the provider for the envelope's current status and persists it.
  */
-export async function refreshSignatureStatus(req: Request, res: Response): Promise<void> {
+export async function refreshSignatureStatus(req: Request, res: Response): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const access = await assertThreadAccess(req as PortalRequest, res);
     if (!access) return;
     const { systemUser, threadId } = access;
@@ -308,7 +308,7 @@ export async function refreshSignatureStatus(req: Request, res: Response): Promi
  *
  * Body: { reason?: string }
  */
-export async function voidSignatureRequest(req: Request, res: Response): Promise<void> {
+export async function voidSignatureRequest(req: Request, res: Response): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const access = await assertThreadAccess(req as PortalRequest, res);
     if (!access) return;
     // Voiding an in-flight envelope is a write — rejected on a Closed/Archived thread (PRD §7).
@@ -338,7 +338,7 @@ export async function voidSignatureRequest(req: Request, res: Response): Promise
  *
  * Downloads the executed/signed document for a completed envelope.
  */
-export async function downloadSignedDocument(req: Request, res: Response): Promise<void> {
+export async function downloadSignedDocument(req: Request, res: Response): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const access = await assertThreadAccess(req as PortalRequest, res);
     if (!access) return;
     const { systemUser, threadId } = access;

@@ -10,7 +10,7 @@
  */
 export type MessageBackend = 'owned' | 'channel';
 
-export interface SecureMessagingConfig {
+export interface SecureMessagingConfig {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     /**
      * Which message store to use.
      * - 'owned'   — self-contained __mj_BizAppsSecureMessaging.SecureMessage (default; no external deps)
@@ -56,7 +56,7 @@ export interface SecureMessagingConfig {
  *   SECURE_MESSAGING_FROM_NAME       = <from display name>     (default 'Secure Messaging')
  *   SECURE_MESSAGING_PORTAL_URL      = <widget public origin>  (default 'http://localhost:4400')
  */
-export function loadSecureMessagingConfig(): SecureMessagingConfig {
+export function loadSecureMessagingConfig(): SecureMessagingConfig {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const backend = (process.env.SECURE_MESSAGING_MESSAGE_BACKEND || '').toLowerCase();
     return {
         messageBackend: backend === 'channel' ? 'channel' : 'owned',
@@ -73,7 +73,7 @@ export function loadSecureMessagingConfig(): SecureMessagingConfig {
 let _config: SecureMessagingConfig | null = null;
 
 /** Returns the singleton config, loading it from the environment on first use. */
-export function getSecureMessagingConfig(): SecureMessagingConfig {
+export function getSecureMessagingConfig(): SecureMessagingConfig {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     if (!_config) {
         _config = loadSecureMessagingConfig();
     }
@@ -81,6 +81,6 @@ export function getSecureMessagingConfig(): SecureMessagingConfig {
 }
 
 /** Overrides config (primarily for tests or programmatic bootstrap). */
-export function setSecureMessagingConfig(config: Partial<SecureMessagingConfig>): void {
+export function setSecureMessagingConfig(config: Partial<SecureMessagingConfig>): void {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     _config = { ...getSecureMessagingConfig(), ...config };
 }

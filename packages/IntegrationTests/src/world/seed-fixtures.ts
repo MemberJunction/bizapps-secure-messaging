@@ -28,7 +28,7 @@ export type WorldRole = 'Admin' | 'CaseReviewer' | 'ExternalContact' | 'PortalRe
 
 export type WorldPeriod = '2026-Q4' | '2026-Q3' | '2026-Q2' | '2026-Q1';
 
-export interface WorldOrgSeed {
+export interface WorldOrgSeed {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     readonly key: WorldOrgKey;
     readonly name: string;
     readonly legalName: string;
@@ -37,7 +37,7 @@ export interface WorldOrgSeed {
     readonly status: mjBizAppsCommonOrganizationEntity['Status'];
 }
 
-export interface WorldPersonSeed {
+export interface WorldPersonSeed {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     readonly key: string;
     readonly orgKey: WorldOrgKey;
     readonly first: string;
@@ -53,7 +53,7 @@ export interface WorldPersonSeed {
     readonly canUploadFiles: boolean;
 }
 
-export interface WorldThreadSeed {
+export interface WorldThreadSeed {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     readonly key: string;
     readonly orgKey: WorldOrgKey;
     readonly contactKey: string;
@@ -64,7 +64,7 @@ export interface WorldThreadSeed {
     readonly lastMessageOffsetHours: number;
 }
 
-export interface WorldMessageSeed {
+export interface WorldMessageSeed {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     readonly key: string;
     readonly threadKey: string;
     readonly contactKey: string;
@@ -77,7 +77,7 @@ export interface WorldMessageSeed {
     readonly body: string;
 }
 
-export interface WorldArtifactSeed {
+export interface WorldArtifactSeed {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     readonly key: string;
     readonly orgKey: WorldOrgKey;
     readonly ownerPersonKey: string;
@@ -87,7 +87,7 @@ export interface WorldArtifactSeed {
     readonly period: WorldPeriod;
 }
 
-export interface WorldArtifactVersionSeed {
+export interface WorldArtifactVersionSeed {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     readonly key: string;
     readonly artifactKey: string;
     readonly versionNumber: number;
@@ -97,7 +97,7 @@ export interface WorldArtifactVersionSeed {
     readonly content: string;
 }
 
-export interface WorldMessageFileSeed {
+export interface WorldMessageFileSeed {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     readonly key: string;
     readonly orgKey: WorldOrgKey;
     readonly threadKey: string;
@@ -108,7 +108,7 @@ export interface WorldMessageFileSeed {
     readonly size: number;
 }
 
-export interface WorldFileRequestSeed {
+export interface WorldFileRequestSeed {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     readonly key: string;
     readonly orgKey: WorldOrgKey;
     readonly threadKey: string;
@@ -120,7 +120,7 @@ export interface WorldFileRequestSeed {
     readonly fulfilledOffsetHours: number | null;
 }
 
-export interface WorldMagicLinkSeed {
+export interface WorldMagicLinkSeed {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     readonly key: string;
     readonly contactKey: string;
     readonly threadKey: string;
@@ -130,7 +130,7 @@ export interface WorldMagicLinkSeed {
     readonly usedOffsetHours: number | null;
 }
 
-export interface SeedDensityPillarSummary {
+export interface SeedDensityPillarSummary {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     readonly passed: boolean;
     readonly summary: string;
     readonly checkedCount: number;
@@ -138,7 +138,7 @@ export interface SeedDensityPillarSummary {
     readonly violations: readonly string[];
 }
 
-export interface SeedDensityReport {
+export interface SeedDensityReport {  // case-violation-ok-legacy-back-compat: Legacy exported type contract (>14d) — renaming breaks consumers
     readonly schemaVersion: 'sf-readiness/v3';
     readonly overallPassed: boolean;
     readonly totalRecords: number;

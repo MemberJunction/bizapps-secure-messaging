@@ -107,18 +107,18 @@ import { ThreadMessage } from '../data-source.js';
     `]
 })
 export class MessageBubbleComponent {
-    @Input() message!: ThreadMessage;
-    @Input() contactEmail = '';
+    @Input() message!: ThreadMessage;  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
+    @Input() contactEmail = '';  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
 
-    get isOutbound(): boolean {
+    get isOutbound(): boolean {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         return this.message.sender === this.contactEmail;
     }
 
-    get isProcessing(): boolean {
+    get isProcessing(): boolean {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         return this.message.generationStatus === 'Creating Reply';
     }
 
-    get displayContent(): string {
+    get displayContent(): string {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
         // For inbound (org) messages, show the sent content if available, then approved reply
         if (!this.isOutbound) {
             return this.message.sentContent

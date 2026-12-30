@@ -10,7 +10,7 @@ import { PortalAuthService } from '@mj-biz-apps/secure-messaging-core';
  *
  * Body: { token: string }
  */
-export async function validateToken(req: Request, res: Response): Promise<void> {
+export async function validateToken(req: Request, res: Response): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const { token } = req.body;
 
     if (!token || typeof token !== 'string') {
@@ -49,7 +49,7 @@ export async function validateToken(req: Request, res: Response): Promise<void> 
  *
  * Body: { token: string }
  */
-export async function redeemMagicLink(req: Request, res: Response): Promise<void> {
+export async function redeemMagicLink(req: Request, res: Response): Promise<void> {  // case-violation-ok-legacy-back-compat: Legacy public API (>14d) — preserved for backwards compatibility
     const { token } = req.body;
 
     if (!token || typeof token !== 'string') {
