@@ -1,7 +1,7 @@
 {
   "name": "@mj-biz-apps/secure-messaging-core",
   "type": "module",
-  "version": "6.3.0-edge.1",
+  "version": "7.0.0",
   "description": "MJ Secure Messaging Core Services - portal auth/session, message stores (owned + channel), file/artifact store, config",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -27,7 +27,7 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
-    "@mj-biz-apps/secure-messaging-entities": "6.3.0-edge.1"
+    "@mj-biz-apps/secure-messaging-entities": "7.0.0"
   },
   "peerDependencies": {
     "@memberjunction/core": ">=6.3.0-edge.4 <6.4.0",

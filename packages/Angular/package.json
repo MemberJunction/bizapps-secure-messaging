@@ -1,6 +1,6 @@
 {
   "name": "@mj-biz-apps/secure-messaging-ng",
-  "version": "6.3.0-edge.1",
+  "version": "7.0.0",
   "description": "MJ Secure Messaging Angular components - Executive Inbox, Client Workspace, action panel, and the shared conversation UI. Includes the client bootstrap for MJ Explorer.",
   "type": "module",
   "main": "dist/public-api.js",
@@ -18,8 +18,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@mj-biz-apps/secure-messaging-core": "6.3.0-edge.1",
-    "@mj-biz-apps/secure-messaging-entities": "6.3.0-edge.1",
+    "@mj-biz-apps/secure-messaging-core": "7.0.0",
+    "@mj-biz-apps/secure-messaging-entities": "7.0.0",
     "pdfjs-dist": "^4.10.38"
   },
   "peerDependencies": {
