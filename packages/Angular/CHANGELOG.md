@@ -1,5 +1,17 @@
 # @mj-biz-apps/secure-messaging-ng
 
+## 7.1.0
+
+### Patch Changes
+
+- 35527ad: Add responsive mobile layouts (390x844 and narrow viewports) across Secure Messaging Angular components, fixing Executive Inbox header overlap and message bubble clipping, Client Workspace horizontal tab overflow and mobile row wrapping, Signature Field Placer vertical stacking on mobile, Portal Conversation header/attachment truncation, Artifact Preview maximized drawer width, Action Panel wrapping, and widget filter wrapping without altering desktop layouts.
+- a585337: Pass `'noopener,noreferrer'` to all pre-authenticated download `window.open(...)` calls across Secure Messaging Angular components (`SecureMessagingClientWorkspaceComponent`, `SecureMessagingExecutiveComponent`, and `ConversationComponent`) for browser security and Electron/Desktop shell compatibility, and document L0→L4 & Desktop/Electron compatibility guidelines.
+- Updated dependencies [199097d]
+- Updated dependencies [fa6bba0]
+- Updated dependencies [1007014]
+  - @mj-biz-apps/secure-messaging-entities@7.1.0
+  - @mj-biz-apps/secure-messaging-core@7.1.0
+
 ## 7.0.0
 
 ### Major Changes
