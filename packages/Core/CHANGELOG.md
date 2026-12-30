@@ -1,5 +1,14 @@
 # @mj-biz-apps/secure-messaging-core
 
+## 7.1.0
+
+### Patch Changes
+
+- Updated dependencies [199097d]
+- Updated dependencies [fa6bba0]
+- Updated dependencies [1007014]
+  - @mj-biz-apps/secure-messaging-entities@7.1.0
+
 ## 7.0.0
 
 ### Major Changes

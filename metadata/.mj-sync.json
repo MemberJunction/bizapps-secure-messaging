@@ -12,6 +12,12 @@
     "applications",
     "chief-of-staff-skills",
     "entity-access-policies",
-    "row-level-security-filters"
-  ]
+    "row-level-security-filters",
+    "user-views",
+    "resource-permissions"
+  ],
+  "sqlLogging": {
+    "enabled": true,
+    "outputDirectory": "./sql_logging"
+  }
 }

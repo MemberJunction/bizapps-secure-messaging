@@ -148,7 +148,7 @@ importers:
   packages/Actions:
     dependencies:
       '@mj-biz-apps/secure-messaging-core':
-        specifier: 7.0.0
+        specifier: 7.1.0
         version: link:../Core
     devDependencies:
       '@memberjunction/actions':
@@ -176,10 +176,10 @@ importers:
   packages/Angular:
     dependencies:
       '@mj-biz-apps/secure-messaging-core':
-        specifier: 7.0.0
+        specifier: 7.1.0
         version: link:../Core
       '@mj-biz-apps/secure-messaging-entities':
-        specifier: 7.0.0
+        specifier: 7.1.0
         version: link:../Entities
       pdfjs-dist:
         specifier: ^4.10.38
@@ -279,7 +279,7 @@ importers:
   packages/Core:
     dependencies:
       '@mj-biz-apps/secure-messaging-entities':
-        specifier: 7.0.0
+        specifier: 7.1.0
         version: link:../Entities
     devDependencies:
       '@memberjunction/core':
@@ -340,7 +340,7 @@ importers:
         specifier: 21.2.22
         version: 21.2.22(@angular/common@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.3))(rxjs@7.8.2))(@angular/compiler@21.2.22)(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.3))(@angular/platform-browser@21.2.22(@angular/animations@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.3)))(@angular/common@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.3))(rxjs@7.8.2))(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.3)))
       '@mj-biz-apps/secure-messaging-ng':
-        specifier: 7.0.0
+        specifier: 7.1.0
         version: link:../Angular
       rxjs:
         specifier: ^7.8.2
@@ -389,13 +389,13 @@ importers:
         specifier: ^7.0.0
         version: 7.0.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
       '@mj-biz-apps/secure-messaging-core':
-        specifier: 7.0.0
+        specifier: 7.1.0
         version: link:../Core
       '@mj-biz-apps/secure-messaging-entities':
-        specifier: 7.0.0
+        specifier: 7.1.0
         version: link:../Entities
       '@mj-biz-apps/secure-messaging-server':
-        specifier: 7.0.0
+        specifier: 7.1.0
         version: link:../Server
     devDependencies:
       '@memberjunction/core-entities':
@@ -417,13 +417,13 @@ importers:
   packages/Server:
     dependencies:
       '@mj-biz-apps/secure-messaging-actions':
-        specifier: 7.0.0
+        specifier: 7.1.0
         version: link:../Actions
       '@mj-biz-apps/secure-messaging-core':
-        specifier: 7.0.0
+        specifier: 7.1.0
         version: link:../Core
       '@mj-biz-apps/secure-messaging-entities':
-        specifier: 7.0.0
+        specifier: 7.1.0
         version: link:../Entities
       class-validator:
         specifier: ^0.14.3
@@ -11728,7 +11728,7 @@ packages:
     engines: {node: '>= 0.6'}
 
   xlsx@https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz:
-    resolution: {integrity: sha512-oLDq3jw7AcLqKWH2AhCpVTZl8mf6X2YReP+Neh0SJUzV/BdZYjth94tG5toiMB1PPrYtxOCfaoUCkvtuH+3AJA==, tarball: https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz}
+    resolution: {tarball: https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz}
     version: 0.20.3
     engines: {node: '>=0.8'}
     hasBin: true

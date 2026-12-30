@@ -1,5 +1,15 @@
 # @mj-biz-apps/secure-messaging-actions
 
+## 7.1.0
+
+### Minor Changes
+
+- edb901b: Add V202612292341**v7.1.x**Metadata_Sync metadata sync migration for next.
+
+### Patch Changes
+
+- @mj-biz-apps/secure-messaging-core@7.1.0
+
 ## 7.0.0
 
 ### Major Changes

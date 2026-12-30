@@ -165,6 +165,11 @@ interface SignatureRecipientPayload {
   font-weight: 600;
   font-size: 13px;
   color: var(--mj-text-primary);
+  min-width: 0;
+}
+.action-panel-header span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .action-panel-body {
   display: flex;
@@ -246,7 +251,7 @@ interface SignatureRecipientPayload {
   color: var(--mj-text-primary);
 }
 .action-panel-doc-icon { color: var(--mj-brand-primary); }
-.action-panel-doc-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.action-panel-doc-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .action-panel-doc-remove {
   border: none; background: transparent; cursor: pointer;
   color: var(--mj-text-muted); padding: 0; display: flex; align-items: center;
@@ -272,6 +277,8 @@ interface SignatureRecipientPayload {
 .action-panel-footer {
   display: flex;
   justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
   padding-top: 8px;
 }
 .action-panel-submit {

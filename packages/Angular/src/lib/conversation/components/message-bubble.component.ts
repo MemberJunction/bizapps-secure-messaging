@@ -39,9 +39,11 @@ import { ThreadMessage } from '../data-source.js';
         .sm-row--inbound { justify-content: flex-start; }
         .sm-bubble {
             max-width: 78%;
+            min-width: 0;
             padding: 0.6rem 0.85rem;
             border-radius: 14px;
             word-wrap: break-word;
+            overflow-wrap: anywhere;
         }
         .sm-bubble--outbound {
             /* Subtle brand tint rather than a heavy fill — flat + readable, MJ-style. */
@@ -96,6 +98,11 @@ import { ThreadMessage } from '../data-source.js';
         }
         @keyframes sm-spin {
             to { transform: rotate(360deg); }
+        }
+        @media (max-width: 480px) {
+            .sm-bubble {
+                max-width: 90%;
+            }
         }
     `]
 })
