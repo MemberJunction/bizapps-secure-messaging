@@ -22,6 +22,9 @@ import '@mj-biz-apps/secure-messaging-core';
 // Secure Web communication provider (auto-registers via @RegisterClass on import).
 import './services/SecureWebCommunicationProvider.js';
 
+// Server-side entity subclasses for Unified Inbox ActionCompletedAt auto-completion sync.
+import './entities/SecureMessagingServerEntities.js';
+
 // Server middleware that mounts the portal REST API pre-auth (auto-registers via @RegisterClass).
 import './SecureMessagingMiddleware.js';
 
@@ -67,3 +70,44 @@ export { createSecureMessagingRouter, mountSecureMessagingRoutes } from './route
 export { SecureMessagingMiddleware, SECURE_MESSAGING_BASE_PATH } from './SecureMessagingMiddleware.js';
 // Middleware types
 export type { PortalRequest } from './handlers/middleware.js';
+// Unified Inbox notifications & ActionCompletedAt helpers (Zero Plaintext Leakage)
+export {
+  SECURE_MESSAGING_NOTIFICATION_TYPES,
+  SECURE_MESSAGING_NOTIFICATION_TYPE_IDS,
+  SECURE_MESSAGING_APPLICATION_ID,
+  secureMessagingNotifier,
+  notifyInboundSecureMessage,
+  notifyFileRequestFulfilled,
+  buildInboundMessageNotificationParams,
+  buildFileRequestFulfilledNotificationParams,
+  sendUnifiedInboxNotification,
+  resolveThreadStaffRecipients,
+  resolveAuthorizedThreadStaffUsers,
+  stampNotificationsActionCompleted,
+  stampNotificationsActionCompletedBatch,
+  stampInboundMessageNotificationsCompleted,
+  stampFileRequestNotificationsCompleted,
+  acknowledgeThreadInboundNotifications,
+  acknowledgeFileRequestFulfilledNotifications,
+  clearNotificationDedupCache,
+  formatOpaqueReference,
+  isValidUuid,
+  isSystemUserId,
+} from './services/SecureMessagingNotifier.js';
+export type {
+  UnifiedInboxNotificationParams,
+  BuildInboundNotificationInput,
+  BuildFileRequestFulfilledNotificationInput,
+  FileRequestFulfilledEvent,
+  StampActionCompletedOptions,
+  StampActionCompletedResult,
+  AcknowledgeNotificationResult,
+} from './services/SecureMessagingNotifier.js';
+// Staff-side file request acknowledgement handler (mount behind staff auth, never on portal router)
+export { acknowledgeFileRequest } from './handlers/fileRequests.js';
+// Server-side entity subclasses
+export {
+  SecureMessageServerEntity,
+  FileRequestServerEntity,
+  SecureThreadServerEntity,
+} from './entities/SecureMessagingServerEntities.js';

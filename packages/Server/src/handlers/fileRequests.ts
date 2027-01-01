@@ -1,8 +1,13 @@
 import { Request, Response } from 'express';
-import { CompositeKey, Metadata, RunView } from '@memberjunction/core';
+import { CompositeKey, Metadata, RunView, UserInfo } from '@memberjunction/core';
 import { mjBizAppsSecureMessagingFileRequestEntity } from '@mj-biz-apps/secure-messaging-entities';
 import { PortalRequest, assertThreadAccess, assertThreadWritable } from './middleware.js';
 import { getFileStore } from '@mj-biz-apps/secure-messaging-core';
+import {
+    acknowledgeFileRequestFulfilledNotifications,
+    isValidUuid,
+    notifyFileRequestFulfilled,
+} from '../services/SecureMessagingNotifier.js';
 
 interface FileRequestRow {
     ID: string;
@@ -186,12 +191,24 @@ export async function fulfillFileRequest(req: Request, res: Response): Promise<v
         );
 
         if (markComplete) {
+            const fulfilledAt = new Date();
             request.Status = 'Fulfilled';
-            request.FulfilledAt = new Date();
+            request.FulfilledAt = fulfilledAt;
             if (!(await request.Save())) {
                 res.status(500).json({ error: request.LatestResult?.CompleteMessage || 'Failed to update file request' });
                 return;
             }
+            // Notify requesting staff user via Unified Inbox (Zero Plaintext Leakage — passes
+            // opaque IDs from the verified loaded request and integer fileCount only; never
+            // passes file.originalname or request.Title).
+            await notifyFileRequestFulfilled({
+                fileRequestId: request.ID,
+                threadId: request.ThreadID,
+                requestedByUserId: request.RequestedByUserID,
+                fileCount: 1,
+                fulfilledAt,
+                contextUser: systemUser,
+            });
         }
 
         res.status(201).json({
@@ -208,5 +225,62 @@ export async function fulfillFileRequest(req: Request, res: Response): Promise<v
             return;
         }
         res.status(500).json({ error: 'Failed to fulfill file request' });
+    }
+}
+
+/**
+ * POST /threads/:threadId/file-requests/:requestId/acknowledge
+ *
+ * ⚠️ STAFF-SIDE VERB — NOT mounted on the external portal router. Mount only behind staff
+ * authentication where `req.staffUser` (authenticated MJ `UserInfo`) is attached.
+ *
+ * Stamps `ActionCompletedAt` on open `Secure Messaging: File Request Fulfilled` notifications
+ * when staff views, accepts, or completes review of a fulfilled file request.
+ */
+export async function acknowledgeFileRequest(req: Request, res: Response): Promise<void> {
+    const staffUser = (req as Request & { staffUser?: UserInfo }).staffUser;
+    if (!staffUser?.ID) {
+        res.status(401).json({ error: 'Staff authentication is required' });
+        return;
+    }
+
+    const requestId = String(req.params.requestId ?? '');
+    if (!isValidUuid(requestId)) {
+        res.status(400).json({ error: 'Invalid file request ID' });
+        return;
+    }
+    const expectedThreadId = typeof req.params.threadId === 'string' && req.params.threadId.length > 0
+        ? req.params.threadId
+        : undefined;
+    if (expectedThreadId !== undefined && !isValidUuid(expectedThreadId)) {
+        res.status(400).json({ error: 'Invalid thread ID' });
+        return;
+    }
+    const isTruthyFlag = (val: unknown): boolean =>
+        val === true || (typeof val === 'string' && val.trim().toLowerCase() === 'true');
+    const resolveForAll = isTruthyFlag(req.body?.accept) || isTruthyFlag(req.body?.complete);
+
+    try {
+        const result = await acknowledgeFileRequestFulfilledNotifications(requestId, staffUser, {
+            resolveForAllParticipants: resolveForAll,
+            expectedThreadId,
+        });
+        if (result.error) {
+            res.status(500).json({ error: 'Failed to acknowledge file request' });
+            return;
+        }
+        if (!result.authorized) {
+            res.status(403).json({ error: 'Access denied to this file request' });
+            return;
+        }
+        res.json({
+            fileRequestId: requestId,
+            stampedCount: result.stampedCount,
+            status: 'acknowledged',
+        });
+    } catch (error) {
+        const msg = error instanceof Error ? error.message : String(error);
+        console.error(`Secure Messaging acknowledge file request error: ${msg}`);
+        res.status(500).json({ error: 'Failed to acknowledge file request' });
     }
 }

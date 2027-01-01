@@ -375,6 +375,9 @@ export class SecureMessagingActionPanelComponent implements OnInit {
         entity.ThreadID = this.threadId;
         entity.Title = title;
         entity.Status = 'Pending';
+        if (this.ProviderToUse?.CurrentUser?.ID) {
+          entity.RequestedByUserID = this.ProviderToUse.CurrentUser.ID;
+        }
         if (this.instructions.trim()) entity.Instructions = this.instructions.trim();
         if (!(await entity.Save())) {
           this.error = entity.LatestResult?.Message || 'Failed to create file request.';

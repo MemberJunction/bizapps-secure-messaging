@@ -48,13 +48,22 @@ export class StartSecureThreadAction extends BaseAction {
 
         try {
             const thread = await PortalAuthService.Instance.startSecureThread(
-                { contactEmail, contactName: this.getParam(params, 'ContactName') || undefined },
+                {
+                    contactEmail,
+                    contactName: this.getParam(params, 'ContactName') || undefined,
+                    createdByUserId: params.ContextUser?.ID || undefined,
+                },
                 params.ContextUser
             );
 
             const message = await getMessageStore().createOutboundMessage(
                 thread.threadId,
-                { content: firstMessage, senderEmail, senderName: params.ContextUser?.Name || undefined },
+                {
+                    content: firstMessage,
+                    senderEmail,
+                    senderName: params.ContextUser?.Name || undefined,
+                    actorUserId: params.ContextUser?.ID || undefined,
+                },
                 params.ContextUser
             );
 

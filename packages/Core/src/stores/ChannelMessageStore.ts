@@ -121,7 +121,16 @@ export class ChannelMessageStore implements MessageStore {
             throw new Error(entity.LatestResult?.CompleteMessage || 'Failed to create message');
         }
 
-        return { messageId: entity.Get('ID') as string };
+        const messageId = entity.Get('ID') as string;
+        await notifyMessage({
+            threadId,
+            messageId,
+            direction: 'Inbound',
+            sessionId: session.sessionId,
+            contactEmail: session.contactEmail,
+        });
+
+        return { messageId };
     }
 
     async createOutboundMessage(
@@ -152,9 +161,10 @@ export class ChannelMessageStore implements MessageStore {
         entity.Set('Sender', input.senderEmail);
         entity.Set('Recipient', ref.Sender); // reply goes back to the contact who wrote in
         entity.Set('MessageContent', input.content.trim());
-        entity.Set('ReceivedAt', new Date().toISOString());
+        const sentAt = new Date();
+        entity.Set('ReceivedAt', sentAt.toISOString());
         entity.Set('SentContent', input.content.trim());
-        entity.Set('SentAt', new Date().toISOString());
+        entity.Set('SentAt', sentAt.toISOString());
         entity.Set('IsSecure', true);
         entity.Set('PersonID', ref.PersonID);
         entity.Set('MessageFormat', 'text');
@@ -172,6 +182,8 @@ export class ChannelMessageStore implements MessageStore {
             messageId: entity.Get('ID') as string,
             direction: 'Outbound',
             contactEmail: ref.Sender as string | undefined,
+            actorUserId: input.actorUserId,
+            createdAt: sentAt,
         });
 
         return { messageId: entity.Get('ID') as string };
