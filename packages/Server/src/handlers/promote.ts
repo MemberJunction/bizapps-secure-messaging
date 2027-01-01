@@ -61,16 +61,20 @@ function verifyPromoteSignature(req: Request, secret: string): boolean {
  * as that real MJ user (so imported/seed messages attribute correctly); fall back to the system
  * user when no email is given or no match is found.
  */
-async function resolvePromoteUser(initiatedByEmail: string | undefined): Promise<UserInfo> {
+async function resolvePromoteUser(initiatedByEmail: string | undefined): Promise<{ user: UserInfo; matchedActiveHuman: boolean }> {
+    const sysUser = await getSystemUser();
     if (initiatedByEmail) {
-        const match = new UserCache().Users.find(
-            u => u.Email?.toLowerCase() === initiatedByEmail.toLowerCase()
+        const match = (UserCache.Instance?.Users ?? []).find(
+            u =>
+                u.Email?.toLowerCase() === initiatedByEmail.toLowerCase() &&
+                u.IsActive !== false &&
+                u.ID?.toLowerCase() !== sysUser?.ID?.toLowerCase()
         );
         if (match) {
-            return match;
+            return { user: match, matchedActiveHuman: true };
         }
     }
-    return getSystemUser();
+    return { user: sysUser, matchedActiveHuman: false };
 }
 
 /** Shape of the promote request body. */
@@ -122,7 +126,7 @@ export async function promoteThread(req: Request, res: Response): Promise<void> 
     }
 
     try {
-        const runAsUser = await resolvePromoteUser(body.initiatedByEmail);
+        const { user: runAsUser, matchedActiveHuman } = await resolvePromoteUser(body.initiatedByEmail);
 
         const thread = await PortalAuthService.Instance.promoteThread(
             {
@@ -130,7 +134,7 @@ export async function promoteThread(req: Request, res: Response): Promise<void> 
                 contactName: body.contactName,
                 subject: body.subject || body.messages[0]?.subject,
                 sourceChannel: body.sourceChannel,
-                createdByUserId: body.initiatedByEmail ? runAsUser.ID : undefined,
+                createdByUserId: matchedActiveHuman ? runAsUser.ID : undefined,
                 messages: body.messages,
             },
             runAsUser

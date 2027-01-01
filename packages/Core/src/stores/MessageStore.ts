@@ -92,6 +92,8 @@ export interface MessageNotification {
     contactEmail?: string;
     /** Optional MJ User ID of the staff member who triggered an outbound reply. */
     actorUserId?: string;
+    /** Optional timestamp when the message was created (used to bound ActionCompletedAt stamping). */
+    createdAt?: Date;
 }
 
 /**

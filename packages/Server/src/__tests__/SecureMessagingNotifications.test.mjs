@@ -41,6 +41,7 @@ const REPO_ROOT = path.resolve(__dirname, '../../../..');
 const THREAD_ID = '11111111-1111-4111-8111-111111111111';
 const OTHER_THREAD_ID = '11111111-1111-4111-8111-222222222222';
 const MESSAGE_ID = '22222222-2222-4222-8222-222222222222';
+const MESSAGE_ID_2 = '22222222-2222-4222-8222-333333333333';
 const FILE_REQUEST_ID = '33333333-3333-4333-8333-333333333333';
 const FILE_REQUEST_ID_2 = '33333333-3333-4333-8333-444444444444';
 const STAFF_OWNER_ID = '44444444-4444-4444-8444-444444444444';
@@ -548,15 +549,29 @@ describe('Secure Messaging — External Boundary, Dedup & ActionCompletedAt Hook
         const origCommSend = CommunicationEngine.Instance.SendSingleMessage;
         const origGenMagic = PortalAuthService.Instance.generateMagicLink;
         const origConsoleLog = console.log;
+        const origConsoleError = console.error;
+        const origConsoleWarn = console.warn;
 
         let notificationEngineCalls = 0;
         let commEngineCalls = 0;
         const loggedLines = [];
-        const openRow = createMockNotificationRow({ ID: 'notif-1', ResourceRecordID: THREAD_ID });
+        const olderRow = createMockNotificationRow({
+            ID: 'notif-older',
+            ResourceRecordID: THREAD_ID,
+            __mj_CreatedAt: '2026-12-31T10:00:00.000Z',
+            ResourceConfiguration: JSON.stringify({ threadId: THREAD_ID, messageId: MESSAGE_ID }),
+        });
+        const newerRow = createMockNotificationRow({
+            ID: 'notif-newer',
+            ResourceRecordID: THREAD_ID,
+            __mj_CreatedAt: '2026-12-31T10:05:00.000Z',
+            ResourceConfiguration: JSON.stringify({ threadId: THREAD_ID, messageId: MESSAGE_ID_2 }),
+        });
 
-        console.log = (...args) => {
-            loggedLines.push(args.map(String).join(' '));
-        };
+        const captureLog = (...args) => { loggedLines.push(args.map(String).join(' ')); };
+        console.log = captureLog;
+        console.error = captureLog;
+        console.warn = captureLog;
         setSecureMessagingConfig({
             notify: {
                 emailProvider: 'SendGrid',
@@ -571,7 +586,7 @@ describe('Secure Messaging — External Boundary, Dedup & ActionCompletedAt Hook
         });
         RunView.prototype.RunView = async function (params) {
             if (params.EntityName === 'MJ: User Notifications') {
-                return { Success: true, Results: [openRow] };
+                return { Success: true, Results: [olderRow, newerRow] };
             }
             return { Success: true, Results: [] };
         };
@@ -586,6 +601,10 @@ describe('Secure Messaging — External Boundary, Dedup & ActionCompletedAt Hook
             assert.equal(channel, 'Email');
             assert.equal(msg.To, 'whistleblower@secretcorp.com');
             assert.ok(msg.Body.includes('sm_ml_TOPSECRET_MAGIC_LINK_9999'));
+            if (commEngineCalls === 2) {
+                // Provider error echoing recipient PII must NEVER be logged (N2)
+                return { Success: false, Error: '550 Invalid recipient whistleblower@secretcorp.com' };
+            }
             return { Success: true };
         };
 
@@ -598,10 +617,13 @@ describe('Secure Messaging — External Boundary, Dedup & ActionCompletedAt Hook
                 sessionId: SESSION_ID,
                 contactEmail: 'whistleblower@secretcorp.com',
                 actorUserId: SYSTEM_USER.ID,
+                createdAt: new Date('2026-12-31T10:01:00.000Z'),
             });
-            assert.equal(openRow.saveCalls, 0, 'System outbound message must not clear human staff notifications');
+            assert.equal(olderRow.saveCalls, 0, 'System outbound message must not clear human staff notifications');
+            assert.equal(newerRow.saveCalls, 0);
 
-            // 2. Human staff reply stamps ActionCompletedAt and nudges via CommunicationEngine
+            // 2. Human staff reply at 10:01:00Z stamps ONLY older inbound notification (10:00:00Z),
+            //    leaving newer unread notification (10:05:00Z) untouched (B1)
             await secureMessagingNotifier({
                 threadId: THREAD_ID,
                 messageId: MESSAGE_ID,
@@ -609,19 +631,24 @@ describe('Secure Messaging — External Boundary, Dedup & ActionCompletedAt Hook
                 sessionId: SESSION_ID,
                 contactEmail: 'whistleblower@secretcorp.com',
                 actorUserId: STAFF_OWNER_ID,
+                createdAt: new Date('2026-12-31T10:01:00.000Z'),
             });
 
             assert.equal(notificationEngineCalls, 0, 'External contact outbound nudge must NEVER call NotificationEngine');
             assert.equal(commEngineCalls, 2, 'External contact outbound nudge must stay on CommunicationEngine');
-            assert.equal(openRow.saveCalls, 1, 'Human staff reply must stamp ActionCompletedAt on open inbound notification');
-            assert.ok(openRow.data.ActionCompletedAt instanceof Date);
+            assert.equal(olderRow.saveCalls, 1, 'Human staff reply must stamp older open inbound notification');
+            assert.ok(olderRow.data.ActionCompletedAt instanceof Date);
+            assert.equal(newerRow.saveCalls, 0, 'Human staff reply must NOT clear newer inbound notification created after reply');
+            assert.equal(newerRow.data.ActionCompletedAt, null);
 
-            // B1 invariant: external contact email & magic-link token NEVER appear in logs
+            // B1 & N2 invariant: external contact email & magic-link token NEVER appear in stdout/stderr logs (even on provider error)
             const allLogs = loggedLines.join('\n');
             assert.equal(allLogs.includes('whistleblower@secretcorp.com'), false, 'Contact email PII must never be logged');
             assert.equal(allLogs.includes('sm_ml_TOPSECRET_MAGIC_LINK_9999'), false, 'Magic-link token must never be logged');
         } finally {
             console.log = origConsoleLog;
+            console.error = origConsoleError;
+            console.warn = origConsoleWarn;
             restoreCache();
             RunView.prototype.RunView = origRunView;
             NotificationEngine.Instance.SendNotification = origNotifySend;
@@ -786,6 +813,14 @@ describe('Secure Messaging — External Boundary, Dedup & ActionCompletedAt Hook
             assert.equal(ownerThread.authorized, true);
             assert.equal(ownerThread.stampedCount, 1);
 
+            // Malformed UUID returns 400
+            const resBadId = createMockRes();
+            await acknowledgeFileRequest(
+                { params: { threadId: THREAD_ID, requestId: 'not-a-uuid' }, body: { accept: true }, staffUser: { ID: STAFF_OWNER_ID } },
+                resBadId
+            );
+            assert.equal(resBadId.state.statusCode, 400);
+
             // Outsider gets 403
             const resDenied = createMockRes();
             await acknowledgeFileRequest(
@@ -835,10 +870,23 @@ describe('Secure Messaging — External Boundary, Dedup & ActionCompletedAt Hook
         const restoreCache = stubUserCache();
         const origRunView = RunView.prototype.RunView;
         const stampedFilters = [];
+        const olderMsgNotif = createMockNotificationRow({
+            ID: 'n-msg-1',
+            __mj_CreatedAt: '2026-12-31T10:00:00.200Z',
+            ResourceConfiguration: JSON.stringify({ threadId: THREAD_ID, messageId: MESSAGE_ID }),
+        });
+        const newerMsgNotif = createMockNotificationRow({
+            ID: 'n-msg-2',
+            __mj_CreatedAt: '2026-12-31T10:05:00.200Z',
+            ResourceConfiguration: JSON.stringify({ threadId: THREAD_ID, messageId: MESSAGE_ID_2 }),
+        });
 
         RunView.prototype.RunView = async function (params) {
             if (params.EntityName === 'MJ: User Notifications') {
                 stampedFilters.push(params.ExtraFilter);
+                if (params.ExtraFilter.includes(THREAD_ID) && params.ExtraFilter.includes('__mj_CreatedAt <=')) {
+                    return { Success: true, Results: [olderMsgNotif, newerMsgNotif] };
+                }
                 return { Success: true, Results: [createMockNotificationRow()] };
             }
             if (params.EntityName === 'MJ_BizApps_SecureMessaging: File Requests') {
@@ -856,7 +904,7 @@ describe('Secure Messaging — External Boundary, Dedup & ActionCompletedAt Hook
                 Object.defineProperty(inst, 'IsSaved', { get: () => isSaved });
                 Object.defineProperty(inst, 'Dirty', { get: () => dirty });
                 Object.defineProperty(inst, 'ContextCurrentUser', { get: () => contextUser });
-                Object.defineProperty(inst, 'ProviderToUse', { get: () => undefined });
+                Object.defineProperty(inst, 'RunViewProviderToUse', { get: () => null });
                 inst.Get = (name) => fields[name];
                 inst.Set = (name, val) => { fields[name] = val; };
                 inst.GetFieldByName = (name) => ({ OldValue: oldValues[name] });
@@ -868,15 +916,26 @@ describe('Secure Messaging — External Boundary, Dedup & ActionCompletedAt Hook
         };
 
         try {
-            // 1. SecureMessage: New -> Read stamps ONLY the reading human staff user
+            // 1. B1: SecureMessage New -> Read stamps ONLY the reading user AND ONLY the older read message
+            //    (leaving newer unread MESSAGE_ID_2 notification completely untouched)
             await runEntitySave(SecureMessageServerEntity, {
                 isSaved: true,
-                fields: { Direction: 'Inbound', Status: 'Read', ThreadID: THREAD_ID },
+                fields: {
+                    ID: MESSAGE_ID,
+                    Direction: 'Inbound',
+                    Status: 'Read',
+                    ThreadID: THREAD_ID,
+                    ReceivedAt: new Date('2026-12-31T10:00:00.000Z'),
+                },
                 oldValues: { Status: 'New' },
                 contextUser: { ID: STAFF_OWNER_ID },
             });
             assert.equal(stampedFilters.length, 1);
             assert.ok(stampedFilters[0].includes(`UserID = '${STAFF_OWNER_ID}'`));
+            assert.ok(stampedFilters[0].includes('__mj_CreatedAt <='));
+            assert.equal(olderMsgNotif.saveCalls, 1, 'Older read message notification must be stamped');
+            assert.equal(newerMsgNotif.saveCalls, 0, 'Newer unread message notification must NOT be stamped');
+            assert.equal(newerMsgNotif.data.ActionCompletedAt, null);
 
             // 2. M7: FileRequest create enforces RequestedByUserID = ContextCurrentUser.ID (ignores spoofed client value)
             const createdFields = await runEntitySave(FileRequestServerEntity, {

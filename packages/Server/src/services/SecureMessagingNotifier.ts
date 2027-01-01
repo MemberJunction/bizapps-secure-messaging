@@ -1,4 +1,4 @@
-import { BaseEntity, LogError, LogStatus, Metadata, RunView, UserInfo } from '@memberjunction/core';
+import { BaseEntity, IRunViewProvider, LogError, LogStatus, Metadata, RunView, UserInfo } from '@memberjunction/core';
 import { UserInfoEngine } from '@memberjunction/core-entities';
 import { EscapeSQLString } from '@memberjunction/global';
 import { getSystemUser } from '@memberjunction/server';
@@ -103,6 +103,20 @@ export interface StampActionCompletedOptions {
     notificationTypeNameOrId: string;
     userId?: string;
     completedAt?: Date;
+    /**
+     * Optional upper bound on `MJ: User Notifications.__mj_CreatedAt` (inclusive) so reading or
+     * replying to an older message never clears notifications for newer unread inbound messages.
+     */
+    createdBefore?: Date;
+    /**
+     * Optional specific message UUID (`ResourceConfiguration.messageId`) that triggered a Read
+     * transition. When provided alongside `createdBefore`, guarantees the exact matching message
+     * notification is stamped even across slight save-to-notify clock skew while newer messages'
+     * notifications are left untouched.
+     */
+    targetMessageId?: string;
+    /** Optional `IRunViewProvider` (e.g. `entity.RunViewProviderToUse`) for multi-provider hosts. */
+    provider?: IRunViewProvider | null;
 }
 
 /** Outcome returned by `ActionCompletedAt` stamping helpers. */
@@ -276,6 +290,7 @@ export function buildInboundMessageNotificationParams(
             recordId: threadId,
             threadId,
             threadReference,
+            ...(safeMessageId ? { messageId: safeMessageId } : {}),
             applicationId: SECURE_MESSAGING_APPLICATION_ID,
         },
     };
@@ -556,7 +571,14 @@ export async function resolveThreadStaffRecipients(
         },
     ], systemUser);
 
-    const thread = threadRes?.Success ? (threadRes.Results?.[0] as ThreadOwnerRow | undefined) : undefined;
+    if (!threadRes?.Success) {
+        LogError(
+            `Secure Messaging recipient lookup failed for ${formatOpaqueReference('THR', threadId)}: ` +
+            `${threadRes?.ErrorMessage || 'unknown error'}`
+        );
+        return [];
+    }
+    const thread = threadRes.Results?.[0] as ThreadOwnerRow | undefined;
     if (!thread || thread.IsDeleted) {
         return [];
     }
@@ -842,6 +864,18 @@ function isMissingActionCompletedColumnError(errorMessage: string | undefined): 
         /(invalid column|does not exist|no such column|unknown column)/i.test(errorMessage);
 }
 
+function extractResourceConfigMessageId(row: BaseEntity): string | null {
+    try {
+        const raw = row.Get('ResourceConfiguration');
+        if (!raw) return null;
+        const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        const candidate = (parsed as Record<string, unknown>)?.messageId;
+        return isValidUuid(candidate) ? candidate.trim().toLowerCase() : null;
+    } catch {
+        return null;
+    }
+}
+
 /**
  * Stamps `ActionCompletedAt` on open `MJ: User Notifications` rows matching one or more
  * `resourceRecordIds` and a REQUIRED `notificationTypeNameOrId` (chunked at 200 IDs to avoid
@@ -858,7 +892,13 @@ export async function stampNotificationsActionCompletedBatch(
     resourceRecordIds: readonly string[],
     notificationTypeNameOrId: string,
     contextUser?: UserInfo,
-    options?: { userId?: string; completedAt?: Date }
+    options?: {
+        userId?: string;
+        completedAt?: Date;
+        createdBefore?: Date;
+        targetMessageId?: string;
+        provider?: IRunViewProvider | null;
+    }
 ): Promise<StampActionCompletedResult> {
     const validIds = deduplicateUserIds(resourceRecordIds);
     if (validIds.length === 0) {
@@ -871,6 +911,20 @@ export async function stampNotificationsActionCompletedBatch(
         return { stampedCount: 0, failedCount: 0 };
     }
 
+    const createdBeforeMs =
+        options?.createdBefore instanceof Date && !Number.isNaN(options.createdBefore.getTime())
+            ? options.createdBefore.getTime()
+            : null;
+    const targetMessageIdLower = isValidUuid(options?.targetMessageId)
+        ? options.targetMessageId.trim().toLowerCase()
+        : null;
+    // Allow a small persistence-lag window (5s) in SQL when matching a specific targetMessageId so
+    // a notification persisted right after SecureMessage.Save() is still fetched, then filter
+    // strictly by messageId/createdBefore in-memory.
+    const sqlUpperBoundIso = createdBeforeMs !== null
+        ? new Date(targetMessageIdLower ? createdBeforeMs + 5000 : createdBeforeMs).toISOString()
+        : null;
+
     try {
         const effectiveUser = await resolveStampingContextUser(contextUser);
         const typeId = await resolveNotificationTypeId(notificationTypeNameOrId, effectiveUser);
@@ -882,7 +936,7 @@ export async function stampNotificationsActionCompletedBatch(
         const completedAt = options?.completedAt ?? new Date();
         let stampedCount = 0;
         let failedCount = 0;
-        const rv = new RunView();
+        const rv = options?.provider ? new RunView(options.provider) : new RunView();
 
         for (let i = 0; i < validIds.length; i += BATCH_CHUNK_SIZE) {
             const chunk = validIds.slice(i, i + BATCH_CHUNK_SIZE);
@@ -897,6 +951,9 @@ export async function stampNotificationsActionCompletedBatch(
             ];
             if (options?.userId) {
                 filterParts.push(`UserID = '${EscapeSQLString(options.userId.trim())}'`);
+            }
+            if (sqlUpperBoundIso) {
+                filterParts.push(`__mj_CreatedAt <= '${EscapeSQLString(sqlUpperBoundIso)}'`);
             }
 
             const result = await rv.RunView<BaseEntity>({
@@ -919,6 +976,19 @@ export async function stampNotificationsActionCompletedBatch(
                 try {
                     if (row.Get('ActionCompletedAt') != null) {
                         continue;
+                    }
+                    if (createdBeforeMs !== null) {
+                        const rowMessageId = extractResourceConfigMessageId(row);
+                        const isExactMessageMatch = targetMessageIdLower !== null && rowMessageId === targetMessageIdLower;
+                        if (!isExactMessageMatch) {
+                            const rawCreated = row.Get('__mj_CreatedAt');
+                            const rowCreatedMs = rawCreated instanceof Date
+                                ? rawCreated.getTime()
+                                : (typeof rawCreated === 'string' ? Date.parse(rawCreated) : Number.NaN);
+                            if (!Number.isNaN(rowCreatedMs) && rowCreatedMs > createdBeforeMs) {
+                                continue;
+                            }
+                        }
                     }
                     row.Set('ActionCompletedAt', completedAt);
                     const saved = await row.Save();
@@ -964,6 +1034,9 @@ export async function stampNotificationsActionCompleted(
         {
             userId: options.userId,
             completedAt: options.completedAt,
+            createdBefore: options.createdBefore,
+            targetMessageId: options.targetMessageId,
+            provider: options.provider,
         }
     );
 }
@@ -975,7 +1048,13 @@ export async function stampNotificationsActionCompleted(
 export async function stampInboundMessageNotificationsCompleted(
     threadId: string,
     contextUser?: UserInfo,
-    options?: { userId?: string; completedAt?: Date }
+    options?: {
+        userId?: string;
+        completedAt?: Date;
+        createdBefore?: Date;
+        targetMessageId?: string;
+        provider?: IRunViewProvider | null;
+    }
 ): Promise<StampActionCompletedResult> {
     return stampNotificationsActionCompleted(
         {
@@ -983,6 +1062,9 @@ export async function stampInboundMessageNotificationsCompleted(
             notificationTypeNameOrId: SECURE_MESSAGING_NOTIFICATION_TYPES.NEW_INBOUND_MESSAGE,
             userId: options?.userId,
             completedAt: options?.completedAt,
+            createdBefore: options?.createdBefore,
+            targetMessageId: options?.targetMessageId,
+            provider: options?.provider,
         },
         contextUser
     );
@@ -996,7 +1078,11 @@ export async function stampInboundMessageNotificationsCompleted(
 export async function stampFileRequestNotificationsCompleted(
     fileRequestId: string,
     contextUser?: UserInfo,
-    options?: { userId?: string; completedAt?: Date }
+    options?: {
+        userId?: string;
+        completedAt?: Date;
+        provider?: IRunViewProvider | null;
+    }
 ): Promise<StampActionCompletedResult> {
     return stampNotificationsActionCompleted(
         {
@@ -1004,6 +1090,7 @@ export async function stampFileRequestNotificationsCompleted(
             notificationTypeNameOrId: SECURE_MESSAGING_NOTIFICATION_TYPES.FILE_REQUEST_FULFILLED,
             userId: options?.userId,
             completedAt: options?.completedAt,
+            provider: options?.provider,
         },
         contextUser
     );
@@ -1159,14 +1246,16 @@ async function nudgeExternalContactViaCommunicationEngine(event: MessageNotifica
         await CommunicationEngine.Instance.Config(false, systemUser);
         const result = await CommunicationEngine.Instance.SendSingleMessage(notify.emailProvider, 'Email', message);
         if (!result.Success) {
-            LogError(`Secure Messaging notify: send failed via ${notify.emailProvider}: ${result.Error}`);
+            // Zero-PII log line: omit raw provider result.Error which may echo recipient email addresses.
+            LogError(`Secure Messaging notify: send failed via ${notify.emailProvider} for thread ${formatOpaqueReference('THR', event.threadId)}.`);
         } else {
             // Zero-PII log line: never log external contactEmail.
             LogStatus(`Secure Messaging notify: nudged external contact for thread ${formatOpaqueReference('THR', event.threadId)}.`);
         }
-    } catch (e) {
-        // A failing notifier must never break message persistence — swallow after logging.
-        LogError(`Secure Messaging notify error: ${e instanceof Error ? e.message : String(e)}`);
+    } catch {
+        // A failing notifier must never break message persistence — log opaque reference only so
+        // provider exceptions echoing contactEmail or tokens cannot leak into logs.
+        LogError(`Secure Messaging notify error for thread ${formatOpaqueReference('THR', event.threadId)}.`);
     }
 }
 
@@ -1180,7 +1269,7 @@ async function nudgeExternalContactViaCommunicationEngine(event: MessageNotifica
  * - **Outbound (staff → external contact):**
  *   1. When sent by an authenticated human staff actor (`event.actorUserId` present and not the
  *      system user), stamps `ActionCompletedAt` on open `Secure Messaging: New Inbound Message`
- *      notifications for the thread.
+ *      notifications created at or before the outbound reply's timestamp (`createdBefore`).
  *   2. Emails the external contact a magic-link nudge strictly via `CommunicationEngine`
  *      (external portal guests are not MJ Users and never enter `NotificationEngine`).
  */
@@ -1192,7 +1281,8 @@ export async function secureMessagingNotifier(event: MessageNotification): Promi
 
     if (event.direction === 'Outbound') {
         // Only human staff replies clear open inbound message action notifications (system/automated
-        // outbound messages must not silently dismiss human staff inbox items).
+        // outbound messages must not silently dismiss human staff inbox items), bounded by the
+        // reply timestamp so newer inbound messages arriving after the reply remain actionable.
         if (isValidUuid(event.threadId) && isValidUuid(event.actorUserId)) {
             let sysUser: UserInfo | undefined;
             try {
@@ -1201,7 +1291,12 @@ export async function secureMessagingNotifier(event: MessageNotification): Promi
                 sysUser = undefined;
             }
             if (!isSystemUserId(event.actorUserId, sysUser)) {
-                await stampInboundMessageNotificationsCompleted(event.threadId, sysUser);
+                const replyCutoff = event.createdAt instanceof Date && !Number.isNaN(event.createdAt.getTime())
+                    ? event.createdAt
+                    : new Date();
+                await stampInboundMessageNotificationsCompleted(event.threadId, sysUser, {
+                    createdBefore: replyCutoff,
+                });
             }
         }
         // Keep external contact portal magic-link nudges strictly on CommunicationEngine.

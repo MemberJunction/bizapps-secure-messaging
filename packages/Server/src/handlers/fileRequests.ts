@@ -5,6 +5,7 @@ import { PortalRequest, assertThreadAccess, assertThreadWritable } from './middl
 import { getFileStore } from '@mj-biz-apps/secure-messaging-core';
 import {
     acknowledgeFileRequestFulfilledNotifications,
+    isValidUuid,
     notifyFileRequestFulfilled,
 } from '../services/SecureMessagingNotifier.js';
 
@@ -244,9 +245,17 @@ export async function acknowledgeFileRequest(req: Request, res: Response): Promi
     }
 
     const requestId = String(req.params.requestId ?? '');
+    if (!isValidUuid(requestId)) {
+        res.status(400).json({ error: 'Invalid file request ID' });
+        return;
+    }
     const expectedThreadId = typeof req.params.threadId === 'string' && req.params.threadId.length > 0
         ? req.params.threadId
         : undefined;
+    if (expectedThreadId !== undefined && !isValidUuid(expectedThreadId)) {
+        res.status(400).json({ error: 'Invalid thread ID' });
+        return;
+    }
     const isTruthyFlag = (val: unknown): boolean =>
         val === true || (typeof val === 'string' && val.trim().toLowerCase() === 'true');
     const resolveForAll = isTruthyFlag(req.body?.accept) || isTruthyFlag(req.body?.complete);
