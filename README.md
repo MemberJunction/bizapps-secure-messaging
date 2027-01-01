@@ -139,6 +139,7 @@ pnpm run screenshots:refresh -- --url http://localhost:4209 --out docs/images/re
 
 ### Documentation & Reusable Skills
 
+- **[`docs/NOTIFICATIONS.md`](docs/NOTIFICATIONS.md)** — Unified Inbox notifications, Zero Plaintext Leakage security invariant, `CommunicationEngine` boundary, and `ActionCompletedAt` hooks.
 - **[`docs/BUILT_IN_VIEWS.md`](docs/BUILT_IN_VIEWS.md)** — Built-in Data Explorer views catalog, workflows, deep links, and admin governance.
 - **[`docs/SHOWCASE_GUIDE.md`](docs/SHOWCASE_GUIDE.md)** — Complete International Cheese Federation (More Cheese) functional & architectural walkthrough.
 - **[`.claude/skills/refresh-readme-screenshots/SKILL.md`](.claude/skills/refresh-readme-screenshots/SKILL.md)** (mirrored in [`.agents/skills/refresh-readme-screenshots/SKILL.md`](.agents/skills/refresh-readme-screenshots/SKILL.md)) — Reusable screenshot refresh skill.

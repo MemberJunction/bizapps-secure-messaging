@@ -86,6 +86,9 @@ importers:
       '@memberjunction/ng-ui-components':
         specifier: '>=6.3.0-edge.4 <6.4.0'
         version: 6.3.0-edge.4(a8c7a9e7ba459f4e658de2f449abd43b)
+      '@memberjunction/notifications':
+        specifier: '>=6.3.0-edge.4 <6.4.0'
+        version: 6.3.0-edge.4(@aws-sdk/credential-provider-node@3.972.102)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@25.9.5)(axios@1.20.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
       '@memberjunction/server':
         specifier: '>=6.3.0-edge.4 <6.4.0'
         version: 6.3.0-edge.4(8d97e86e22960cfec58d7a26ebac4f2f)
@@ -148,7 +151,7 @@ importers:
   packages/Actions:
     dependencies:
       '@mj-biz-apps/secure-messaging-core':
-        specifier: 7.1.0
+        specifier: 7.2.0
         version: link:../Core
     devDependencies:
       '@memberjunction/actions':
@@ -176,10 +179,10 @@ importers:
   packages/Angular:
     dependencies:
       '@mj-biz-apps/secure-messaging-core':
-        specifier: 7.1.0
+        specifier: 7.2.0
         version: link:../Core
       '@mj-biz-apps/secure-messaging-entities':
-        specifier: 7.1.0
+        specifier: 7.2.0
         version: link:../Entities
       pdfjs-dist:
         specifier: ^4.10.38
@@ -279,7 +282,7 @@ importers:
   packages/Core:
     dependencies:
       '@mj-biz-apps/secure-messaging-entities':
-        specifier: 7.1.0
+        specifier: 7.2.0
         version: link:../Entities
     devDependencies:
       '@memberjunction/core':
@@ -340,7 +343,7 @@ importers:
         specifier: 21.2.22
         version: 21.2.22(@angular/common@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.3))(rxjs@7.8.2))(@angular/compiler@21.2.22)(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.3))(@angular/platform-browser@21.2.22(@angular/animations@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.3)))(@angular/common@21.2.22(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.3))(rxjs@7.8.2))(@angular/core@21.2.22(@angular/compiler@21.2.22)(rxjs@7.8.2)(zone.js@0.16.3)))
       '@mj-biz-apps/secure-messaging-ng':
-        specifier: 7.1.0
+        specifier: 7.2.0
         version: link:../Angular
       rxjs:
         specifier: ^7.8.2
@@ -389,13 +392,13 @@ importers:
         specifier: ^7.0.0
         version: 7.0.0(@memberjunction/core@6.3.0-edge.4)(@memberjunction/global@6.3.0-edge.4)
       '@mj-biz-apps/secure-messaging-core':
-        specifier: 7.1.0
+        specifier: 7.2.0
         version: link:../Core
       '@mj-biz-apps/secure-messaging-entities':
-        specifier: 7.1.0
+        specifier: 7.2.0
         version: link:../Entities
       '@mj-biz-apps/secure-messaging-server':
-        specifier: 7.1.0
+        specifier: 7.2.0
         version: link:../Server
     devDependencies:
       '@memberjunction/core-entities':
@@ -417,13 +420,13 @@ importers:
   packages/Server:
     dependencies:
       '@mj-biz-apps/secure-messaging-actions':
-        specifier: 7.1.0
+        specifier: 7.2.0
         version: link:../Actions
       '@mj-biz-apps/secure-messaging-core':
-        specifier: 7.1.0
+        specifier: 7.2.0
         version: link:../Core
       '@mj-biz-apps/secure-messaging-entities':
-        specifier: 7.1.0
+        specifier: 7.2.0
         version: link:../Entities
       class-validator:
         specifier: ^0.14.3
@@ -468,6 +471,9 @@ importers:
       '@memberjunction/global':
         specifier: '>=6.3.0-edge.4 <6.4.0'
         version: 6.3.0-edge.4
+      '@memberjunction/notifications':
+        specifier: 6.3.0-edge.4
+        version: 6.3.0-edge.4(@aws-sdk/credential-provider-node@3.972.102)(@modelcontextprotocol/sdk@1.30.0(zod@3.25.76))(@smithy/signature-v4@5.7.6)(@types/node@22.20.1)(axios@1.20.0)(chokidar@3.6.0)(encoding@0.1.13)(typescript@5.9.3)(ws@8.23.0)(zod@3.25.76)
       '@memberjunction/server':
         specifier: 6.3.0-edge.4
         version: 6.3.0-edge.4(690d2b5f559f095e6ee1561e103300e5)
@@ -11728,7 +11734,7 @@ packages:
     engines: {node: '>= 0.6'}
 
   xlsx@https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz:
-    resolution: {tarball: https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz}
+    resolution: {integrity: sha512-oLDq3jw7AcLqKWH2AhCpVTZl8mf6X2YReP+Neh0SJUzV/BdZYjth94tG5toiMB1PPrYtxOCfaoUCkvtuH+3AJA==, tarball: https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz}
     version: 0.20.3
     engines: {node: '>=0.8'}
     hasBin: true
@@ -12550,17 +12556,17 @@ snapshots:
 
   '@aws-sdk/client-bedrock-runtime@3.1126.0':
     dependencies:
-      '@aws-sdk/core': 3.981.0
-      '@aws-sdk/credential-provider-node': 3.972.97
+      '@aws-sdk/core': 3.981.4
+      '@aws-sdk/credential-provider-node': 3.972.102
       '@aws-sdk/eventstream-handler-node': 3.972.34
       '@aws-sdk/middleware-eventstream': 3.972.29
       '@aws-sdk/middleware-websocket': 3.972.52
       '@aws-sdk/token-providers': 3.1126.0
-      '@aws-sdk/types': 3.975.1
-      '@smithy/core': 3.41.0
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.1
       '@smithy/fetch-http-handler': 5.8.1
       '@smithy/node-http-handler': 4.14.2
-      '@smithy/types': 4.20.0
+      '@smithy/types': 4.21.0
       tslib: 2.8.1
 
   '@aws-sdk/client-firehose@3.1126.0':
@@ -12587,13 +12593,13 @@ snapshots:
 
   '@aws-sdk/client-kms@3.1134.0':
     dependencies:
-      '@aws-sdk/core': 3.981.0
-      '@aws-sdk/credential-provider-node': 3.972.97
-      '@aws-sdk/types': 3.975.1
-      '@smithy/core': 3.41.0
+      '@aws-sdk/core': 3.981.4
+      '@aws-sdk/credential-provider-node': 3.972.102
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.1
       '@smithy/fetch-http-handler': 5.8.1
       '@smithy/node-http-handler': 4.14.2
-      '@smithy/types': 4.20.0
+      '@smithy/types': 4.21.0
       tslib: 2.8.1
     optional: true
 
@@ -12624,13 +12630,13 @@ snapshots:
 
   '@aws-sdk/client-sagemaker@3.1126.0':
     dependencies:
-      '@aws-sdk/core': 3.981.0
-      '@aws-sdk/credential-provider-node': 3.972.97
-      '@aws-sdk/types': 3.975.1
-      '@smithy/core': 3.41.0
+      '@aws-sdk/core': 3.981.4
+      '@aws-sdk/credential-provider-node': 3.972.102
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.1
       '@smithy/fetch-http-handler': 5.8.1
       '@smithy/node-http-handler': 4.14.2
-      '@smithy/types': 4.20.0
+      '@smithy/types': 4.21.0
       tslib: 2.8.1
 
   '@aws-sdk/client-sns@3.1173.0':
@@ -12688,7 +12694,6 @@ snapshots:
       '@smithy/types': 4.21.0
       bowser: 2.14.1
       tslib: 2.8.1
-    optional: true
 
   '@aws-sdk/credential-provider-cognito-identity@3.972.69':
     dependencies:
@@ -12705,7 +12710,6 @@ snapshots:
       '@smithy/core': 3.42.1
       '@smithy/types': 4.21.0
       tslib: 2.8.1
-    optional: true
 
   '@aws-sdk/credential-provider-env@3.972.70':
     dependencies:
@@ -12730,7 +12734,6 @@ snapshots:
       '@smithy/core': 3.42.1
       '@smithy/types': 4.21.0
       tslib: 2.8.1
-    optional: true
 
   '@aws-sdk/credential-provider-http@3.972.72':
     dependencies:
@@ -12761,7 +12764,6 @@ snapshots:
       '@smithy/node-http-handler': 4.14.2
       '@smithy/types': 4.21.0
       tslib: 2.8.1
-    optional: true
 
   '@aws-sdk/credential-provider-ini@3.973.15':
     dependencies:
@@ -12810,7 +12812,6 @@ snapshots:
       '@smithy/credential-provider-imds': 4.6.0
       '@smithy/types': 4.21.0
       tslib: 2.8.1
-    optional: true
 
   '@aws-sdk/credential-provider-login@3.972.77':
     dependencies:
@@ -12838,7 +12839,6 @@ snapshots:
       '@smithy/core': 3.42.1
       '@smithy/types': 4.21.0
       tslib: 2.8.1
-    optional: true
 
   '@aws-sdk/credential-provider-node@3.972.102':
     dependencies:
@@ -12853,7 +12853,6 @@ snapshots:
       '@smithy/credential-provider-imds': 4.6.0
       '@smithy/types': 4.21.0
       tslib: 2.8.1
-    optional: true
 
   '@aws-sdk/credential-provider-node@3.972.82':
     dependencies:
@@ -12906,7 +12905,6 @@ snapshots:
       '@smithy/core': 3.42.1
       '@smithy/types': 4.21.0
       tslib: 2.8.1
-    optional: true
 
   '@aws-sdk/credential-provider-sso@3.973.14':
     dependencies:
@@ -12937,7 +12935,6 @@ snapshots:
       '@smithy/core': 3.42.1
       '@smithy/types': 4.21.0
       tslib: 2.8.1
-    optional: true
 
   '@aws-sdk/credential-provider-web-identity@3.972.76':
     dependencies:
@@ -12965,7 +12962,6 @@ snapshots:
       '@smithy/core': 3.42.1
       '@smithy/types': 4.21.0
       tslib: 2.8.1
-    optional: true
 
   '@aws-sdk/credential-providers@3.1126.0':
     dependencies:
@@ -13004,20 +13000,19 @@ snapshots:
       '@smithy/credential-provider-imds': 4.6.0
       '@smithy/types': 4.21.0
       tslib: 2.8.1
-    optional: true
 
   '@aws-sdk/eventstream-handler-node@3.972.34':
     dependencies:
-      '@aws-sdk/types': 3.975.1
-      '@smithy/core': 3.41.0
-      '@smithy/types': 4.20.0
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.1
+      '@smithy/types': 4.21.0
       tslib: 2.8.1
 
   '@aws-sdk/middleware-eventstream@3.972.29':
     dependencies:
-      '@aws-sdk/types': 3.975.1
-      '@smithy/core': 3.41.0
-      '@smithy/types': 4.20.0
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.1
+      '@smithy/types': 4.21.0
       tslib: 2.8.1
 
   '@aws-sdk/middleware-sdk-s3@3.972.75':
@@ -13038,12 +13033,12 @@ snapshots:
 
   '@aws-sdk/middleware-websocket@3.972.52':
     dependencies:
-      '@aws-sdk/core': 3.981.0
-      '@aws-sdk/types': 3.975.1
-      '@smithy/core': 3.41.0
+      '@aws-sdk/core': 3.981.4
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.1
       '@smithy/fetch-http-handler': 5.8.1
-      '@smithy/signature-v4': 5.7.5
-      '@smithy/types': 4.20.0
+      '@smithy/signature-v4': 5.7.6
+      '@smithy/types': 4.21.0
       tslib: 2.8.1
 
   '@aws-sdk/nested-clients@3.997.44':
@@ -13059,13 +13054,13 @@ snapshots:
 
   '@aws-sdk/nested-clients@3.997.45':
     dependencies:
-      '@aws-sdk/core': 3.981.0
+      '@aws-sdk/core': 3.981.4
       '@aws-sdk/signature-v4-multi-region': 3.996.52
-      '@aws-sdk/types': 3.975.1
-      '@smithy/core': 3.41.0
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.1
       '@smithy/fetch-http-handler': 5.8.1
       '@smithy/node-http-handler': 4.14.2
-      '@smithy/types': 4.20.0
+      '@smithy/types': 4.21.0
       tslib: 2.8.1
 
   '@aws-sdk/nested-clients@3.998.3':
@@ -13089,7 +13084,6 @@ snapshots:
       '@smithy/node-http-handler': 4.14.2
       '@smithy/types': 4.21.0
       tslib: 2.8.1
-    optional: true
 
   '@aws-sdk/rds-signer@3.1189.0':
     dependencies:
@@ -13123,7 +13117,6 @@ snapshots:
       '@smithy/signature-v4': 5.7.6
       '@smithy/types': 4.21.0
       tslib: 2.8.1
-    optional: true
 
   '@aws-sdk/token-providers@3.1116.0':
     dependencies:
@@ -13136,11 +13129,11 @@ snapshots:
 
   '@aws-sdk/token-providers@3.1126.0':
     dependencies:
-      '@aws-sdk/core': 3.981.0
-      '@aws-sdk/nested-clients': 3.998.3
-      '@aws-sdk/types': 3.975.1
-      '@smithy/core': 3.41.0
-      '@smithy/types': 4.20.0
+      '@aws-sdk/core': 3.981.4
+      '@aws-sdk/nested-clients': 3.998.7
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.1
+      '@smithy/types': 4.21.0
       tslib: 2.8.1
 
   '@aws-sdk/token-providers@3.1166.0':
@@ -13160,7 +13153,6 @@ snapshots:
       '@smithy/core': 3.42.1
       '@smithy/types': 4.21.0
       tslib: 2.8.1
-    optional: true
 
   '@aws-sdk/types@3.974.5':
     dependencies:
@@ -13176,7 +13168,6 @@ snapshots:
     dependencies:
       '@smithy/types': 4.21.0
       tslib: 2.8.1
-    optional: true
 
   '@aws-sdk/xml-builder@3.972.40':
     dependencies:
@@ -13192,7 +13183,6 @@ snapshots:
     dependencies:
       '@smithy/types': 4.21.0
       tslib: 2.8.1
-    optional: true
 
   '@aws/lambda-invoke-store@0.3.0': {}
 
@@ -15097,7 +15087,24 @@ snapshots:
       - canvas
     optional: true
 
-  '@hyperframes/engine@0.8.134':
+  '@hyperframes/core@0.8.134(@types/node@24.10.11)':
+    dependencies:
+      '@chenglou/pretext': 0.0.5
+      '@hyperframes/lint': 0.8.134
+      '@hyperframes/parsers': 0.8.134
+      '@hyperframes/studio-server': 0.8.134(@types/node@24.10.11)
+      bpm-detective: 2.0.5
+      linkedom: 0.18.15
+      postcss: 8.5.23
+      wawoff2: 2.0.1
+    optionalDependencies:
+      esbuild: 0.25.12
+    transitivePeerDependencies:
+      - '@types/node'
+      - canvas
+    optional: true
+
+  '@hyperframes/engine@0.8.134(@types/node@22.20.1)':
     dependencies:
       '@hono/node-server': 2.1.1(hono@4.13.5)
       '@hyperframes/core': 0.8.134(@types/node@22.20.1)
@@ -15107,6 +15114,25 @@ snapshots:
       puppeteer: 25.18.1
       puppeteer-core: 25.18.1
     transitivePeerDependencies:
+      - '@types/node'
+      - bufferutil
+      - canvas
+      - proxy-agent
+      - utf-8-validate
+      - yauzl
+    optional: true
+
+  '@hyperframes/engine@0.8.134(@types/node@24.10.11)':
+    dependencies:
+      '@hono/node-server': 2.1.1(hono@4.13.5)
+      '@hyperframes/core': 0.8.134(@types/node@24.10.11)
+      '@hyperframes/parsers': 0.8.134
+      hono: 4.13.5
+      linkedom: 0.18.15
+      puppeteer: 25.18.1
+      puppeteer-core: 25.18.1
+    transitivePeerDependencies:
+      - '@types/node'
       - bufferutil
       - canvas
       - proxy-agent
@@ -15143,7 +15169,7 @@ snapshots:
     dependencies:
       '@hono/node-server': 2.1.1(hono@4.13.5)
       '@hyperframes/core': 0.8.134(@types/node@22.20.1)
-      '@hyperframes/engine': 0.8.134
+      '@hyperframes/engine': 0.8.134(@types/node@22.20.1)
       '@hyperframes/lint': 0.8.134
       '@hyperframes/parsers': 0.8.134
       '@hyperframes/studio-server': 0.8.134(@types/node@22.20.1)
@@ -15164,8 +15190,8 @@ snapshots:
   '@hyperframes/producer@0.8.134(@types/node@24.10.11)':
     dependencies:
       '@hono/node-server': 2.1.1(hono@4.13.5)
-      '@hyperframes/core': 0.8.134(@types/node@22.20.1)
-      '@hyperframes/engine': 0.8.134
+      '@hyperframes/core': 0.8.134(@types/node@24.10.11)
+      '@hyperframes/engine': 0.8.134(@types/node@24.10.11)
       '@hyperframes/lint': 0.8.134
       '@hyperframes/parsers': 0.8.134
       '@hyperframes/studio-server': 0.8.134(@types/node@24.10.11)
@@ -15186,8 +15212,8 @@ snapshots:
   '@hyperframes/producer@0.8.134(@types/node@25.9.5)':
     dependencies:
       '@hono/node-server': 2.1.1(hono@4.13.5)
-      '@hyperframes/core': 0.8.134(@types/node@22.20.1)
-      '@hyperframes/engine': 0.8.134
+      '@hyperframes/core': 0.8.134(@types/node@24.10.11)
+      '@hyperframes/engine': 0.8.134(@types/node@24.10.11)
       '@hyperframes/lint': 0.8.134
       '@hyperframes/parsers': 0.8.134
       '@hyperframes/studio-server': 0.8.134(@types/node@25.9.5)
@@ -15221,7 +15247,7 @@ snapshots:
 
   '@hyperframes/studio-server@0.8.134(@types/node@24.10.11)':
     dependencies:
-      '@hyperframes/core': 0.8.134(@types/node@22.20.1)
+      '@hyperframes/core': 0.8.134(@types/node@24.10.11)
       '@hyperframes/parsers': 0.8.134
       hono: 4.13.5
       linkedom: 0.18.15
@@ -15235,7 +15261,7 @@ snapshots:
 
   '@hyperframes/studio-server@0.8.134(@types/node@25.9.5)':
     dependencies:
-      '@hyperframes/core': 0.8.134(@types/node@22.20.1)
+      '@hyperframes/core': 0.8.134(@types/node@24.10.11)
       '@hyperframes/parsers': 0.8.134
       hono: 4.13.5
       linkedom: 0.18.15
@@ -25779,7 +25805,7 @@ snapshots:
   '@memberjunction/video-studio-render-worker@6.3.0-edge.4(@types/node@22.20.1)':
     dependencies:
       '@hyperframes/core': 0.8.134(@types/node@22.20.1)
-      '@hyperframes/engine': 0.8.134
+      '@hyperframes/engine': 0.8.134(@types/node@22.20.1)
       '@hyperframes/lint': 0.8.134
       '@hyperframes/parsers': 0.8.134
       '@hyperframes/producer': 0.8.134(@types/node@22.20.1)
@@ -25798,8 +25824,8 @@ snapshots:
 
   '@memberjunction/video-studio-render-worker@6.3.0-edge.4(@types/node@24.10.11)':
     dependencies:
-      '@hyperframes/core': 0.8.134(@types/node@22.20.1)
-      '@hyperframes/engine': 0.8.134
+      '@hyperframes/core': 0.8.134(@types/node@24.10.11)
+      '@hyperframes/engine': 0.8.134(@types/node@24.10.11)
       '@hyperframes/lint': 0.8.134
       '@hyperframes/parsers': 0.8.134
       '@hyperframes/producer': 0.8.134(@types/node@24.10.11)
@@ -25818,8 +25844,8 @@ snapshots:
 
   '@memberjunction/video-studio-render-worker@6.3.0-edge.4(@types/node@25.9.5)':
     dependencies:
-      '@hyperframes/core': 0.8.134(@types/node@22.20.1)
-      '@hyperframes/engine': 0.8.134
+      '@hyperframes/core': 0.8.134(@types/node@24.10.11)
+      '@hyperframes/engine': 0.8.134(@types/node@24.10.11)
       '@hyperframes/lint': 0.8.134
       '@hyperframes/parsers': 0.8.134
       '@hyperframes/producer': 0.8.134(@types/node@25.9.5)
@@ -27353,7 +27379,6 @@ snapshots:
     dependencies:
       '@smithy/types': 4.21.0
       tslib: 2.8.1
-    optional: true
 
   '@smithy/credential-provider-imds@4.5.2':
     dependencies:
@@ -27366,7 +27391,6 @@ snapshots:
       '@smithy/core': 3.42.1
       '@smithy/types': 4.21.0
       tslib: 2.8.1
-    optional: true
 
   '@smithy/fetch-http-handler@5.8.0':
     dependencies:
@@ -27408,7 +27432,7 @@ snapshots:
 
   '@smithy/protocol-http@5.6.2':
     dependencies:
-      '@smithy/core': 3.41.0
+      '@smithy/core': 3.42.1
       tslib: 2.8.1
 
   '@smithy/signature-v4@5.7.3':
@@ -27428,7 +27452,6 @@ snapshots:
       '@smithy/core': 3.42.1
       '@smithy/types': 4.21.0
       tslib: 2.8.1
-    optional: true
 
   '@smithy/types@2.12.0':
     dependencies:
@@ -27449,7 +27472,6 @@ snapshots:
   '@smithy/types@4.21.0':
     dependencies:
       tslib: 2.8.1
-    optional: true
 
   '@smithy/util-base64@3.0.0':
     dependencies:
@@ -29022,9 +29044,9 @@ snapshots:
     dependencies:
       '@aws-crypto/sha256-js': 5.2.0
       '@aws-sdk/client-sagemaker': 3.1126.0
-      '@aws-sdk/credential-providers': 3.1126.0
+      '@aws-sdk/credential-providers': 3.1189.0
       '@smithy/protocol-http': 5.6.2
-      '@smithy/signature-v4': 5.7.5
+      '@smithy/signature-v4': 5.7.6
       convict: 6.2.5
       form-data: 4.0.6
       form-data-encoder: 4.1.0

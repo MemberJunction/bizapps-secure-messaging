@@ -62,6 +62,7 @@ export class PromoteThreadAction extends BaseAction {
                     contactEmail,
                     contactName: this.getParam(params, 'ContactName') || undefined,
                     sourceChannel,
+                    createdByUserId: params.ContextUser?.ID || undefined,
                     messages,
                 },
                 params.ContextUser
