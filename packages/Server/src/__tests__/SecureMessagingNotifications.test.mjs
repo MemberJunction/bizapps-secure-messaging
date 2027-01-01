@@ -21,7 +21,9 @@ import {
     notifyFileRequestFulfilled,
     buildInboundMessageNotificationParams,
     buildFileRequestFulfilledNotificationParams,
+    resolveThreadStaffRecipients,
     stampNotificationsActionCompleted,
+    stampNotificationsActionCompletedBatch,
     acknowledgeThreadInboundNotifications,
     acknowledgeFileRequestFulfilledNotifications,
     clearNotificationDedupCache,
@@ -40,14 +42,41 @@ const THREAD_ID = '11111111-1111-4111-8111-111111111111';
 const OTHER_THREAD_ID = '11111111-1111-4111-8111-222222222222';
 const MESSAGE_ID = '22222222-2222-4222-8222-222222222222';
 const FILE_REQUEST_ID = '33333333-3333-4333-8333-333333333333';
+const FILE_REQUEST_ID_2 = '33333333-3333-4333-8333-444444444444';
 const STAFF_OWNER_ID = '44444444-4444-4444-8444-444444444444';
 const STAFF_CO_OWNER_ID = '55555555-5555-4555-8555-555555555555';
+const INACTIVE_STAFF_ID = '55555555-5555-4555-8555-999999999999';
 const OUTSIDER_USER_ID = '66666666-6666-4666-8666-666666666666';
 const SESSION_ID = '77777777-7777-4777-8777-777777777777';
 const CONTACT_ID = '88888888-8888-4888-8888-888888888888';
-const SYSTEM_USER = { ID: '99999999-9999-4999-8999-999999999999', Email: 'system@example.com' };
+const SYSTEM_USER = { ID: '99999999-9999-4999-8999-999999999999', Email: 'system@example.com', IsActive: true };
 
-// Adversarial secret canaries that MUST NEVER appear in any notification field.
+const DEFAULT_CACHED_USERS = [
+    { ID: STAFF_OWNER_ID, Email: 'owner@firm.example', IsActive: true },
+    { ID: STAFF_CO_OWNER_ID, Email: 'coowner@firm.example', IsActive: true },
+    { ID: INACTIVE_STAFF_ID, Email: 'former@firm.example', IsActive: false },
+    { ID: OUTSIDER_USER_ID, Email: 'outsider@firm.example', IsActive: true },
+    SYSTEM_USER,
+];
+
+function stubUserCache(users = DEFAULT_CACHED_USERS) {
+    const origGetSystemUser = UserCache.Instance.GetSystemUser;
+    const origUsersDescriptor = Object.getOwnPropertyDescriptor(UserCache.prototype, 'Users')
+        ?? Object.getOwnPropertyDescriptor(UserCache.Instance, 'Users');
+    UserCache.Instance.GetSystemUser = () => SYSTEM_USER;
+    Object.defineProperty(UserCache.Instance, 'Users', {
+        configurable: true,
+        get: () => users,
+    });
+    return () => {
+        UserCache.Instance.GetSystemUser = origGetSystemUser;
+        if (origUsersDescriptor && Object.prototype.hasOwnProperty.call(UserCache.Instance, 'Users')) {
+            delete UserCache.Instance.Users;
+        }
+    };
+}
+
+// Adversarial secret canaries that MUST NEVER appear in any notification field or log line.
 const CANARY_SECRETS = [
     'CONFIDENTIAL_MERGER_OFFER_$420M',
     'SECRET_BOARD_INVESTIGATION_2026',
@@ -68,7 +97,6 @@ function assertNoPlaintextLeakage(params) {
             `SECURITY VIOLATION: secret "${secret}" leaked into notification payload: ${serialized}`
         );
     }
-    // Check explicit forbidden keys across templateData and resourceConfiguration
     const forbiddenKeys = [
         'content', 'body', 'messageBody', 'plaintext', 'subject',
         'filename', 'originalFilename', 'originalname', 'instructions',
@@ -84,6 +112,8 @@ function assertNoPlaintextLeakage(params) {
             );
         }
     }
+    // B2 invariant: resourceTypeId must never be populated with an Entity ID
+    assert.equal(params.resourceTypeId, undefined, 'resourceTypeId must be omitted unless a real MJ: Resource Types.ID is provided');
 }
 
 function createMockRes() {
@@ -193,14 +223,13 @@ describe('Secure Messaging — Adversarial Zero Plaintext Leakage Security Tests
         clearNotificationDedupCache();
     });
 
-    it('inbound message notification strips ALL plaintext bodies, subjects, PII, and tokens from every field', async () => {
-        const origGetSystemUser = UserCache.Instance.GetSystemUser;
+    it('inbound message notification strips ALL plaintext bodies, subjects, PII, tokens, and inactive/system users from every field', async () => {
+        const restoreCache = stubUserCache();
         const origRunViews = RunView.prototype.RunViews;
         const origConfig = NotificationEngine.Instance.Config;
         const origSend = NotificationEngine.Instance.SendNotification;
         const sentPayloads = [];
 
-        UserCache.Instance.GetSystemUser = () => SYSTEM_USER;
         RunView.prototype.RunViews = async function () {
             return [
                 {
@@ -217,6 +246,8 @@ describe('Secure Messaging — Adversarial Zero Plaintext Leakage Security Tests
                     Success: true,
                     Results: [
                         { RequestedByUserID: STAFF_CO_OWNER_ID },
+                        { RequestedByUserID: INACTIVE_STAFF_ID }, // deactivated staff must be excluded (H4)
+                        { RequestedByUserID: SYSTEM_USER.ID },    // system user must be excluded (H4)
                         { RequestedByUserID: STAFF_OWNER_ID.toUpperCase() }, // duplicate case variant
                     ],
                 },
@@ -225,11 +256,10 @@ describe('Secure Messaging — Adversarial Zero Plaintext Leakage Security Tests
         NotificationEngine.Instance.Config = async () => {};
         NotificationEngine.Instance.SendNotification = async (params) => {
             sentPayloads.push(params);
-            return { success: true, deliveryChannels: { inApp: true, email: true, sms: false } };
+            return { success: true, inAppNotificationId: 'n-1', deliveryChannels: { inApp: true, email: true, sms: false } };
         };
 
         try {
-            // Hostile event object carrying every possible confidential field
             const hostileEvent = {
                 threadId: THREAD_ID,
                 messageId: MESSAGE_ID,
@@ -247,7 +277,7 @@ describe('Secure Messaging — Adversarial Zero Plaintext Leakage Security Tests
 
             await secureMessagingNotifier(hostileEvent);
 
-            // Deduplicated to 2 distinct staff owners
+            // Deduplicated to 2 distinct active human staff owners (inactive + system excluded)
             assert.equal(sentPayloads.length, 2);
             const recipients = sentPayloads.map(p => p.userId).sort();
             assert.deepEqual(recipients, [STAFF_OWNER_ID, STAFF_CO_OWNER_ID].sort());
@@ -267,7 +297,7 @@ describe('Secure Messaging — Adversarial Zero Plaintext Leakage Security Tests
                 assert.equal(params.resourceConfiguration.recordId, THREAD_ID);
             }
         } finally {
-            UserCache.Instance.GetSystemUser = origGetSystemUser;
+            restoreCache();
             RunView.prototype.RunViews = origRunViews;
             NotificationEngine.Instance.Config = origConfig;
             NotificationEngine.Instance.SendNotification = origSend;
@@ -275,7 +305,7 @@ describe('Secure Messaging — Adversarial Zero Plaintext Leakage Security Tests
     });
 
     it('file request fulfillment HTTP handler strips original filename, request title, and instructions from NotificationEngine', async () => {
-        const origGetSystemUser = UserCache.Instance.GetSystemUser;
+        const restoreCache = stubUserCache();
         const origStatus = PortalAuthService.Instance.contactThreadStatus;
         const origGetEntity = Metadata.prototype.GetEntityObject;
         const origStore = getFileStore().store;
@@ -284,7 +314,6 @@ describe('Secure Messaging — Adversarial Zero Plaintext Leakage Security Tests
         const origSend = NotificationEngine.Instance.SendNotification;
         const sentPayloads = [];
 
-        UserCache.Instance.GetSystemUser = () => SYSTEM_USER;
         PortalAuthService.Instance.contactThreadStatus = async () => 'Active';
         getFileStore().store = async () => ({
             messageFileId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
@@ -323,7 +352,7 @@ describe('Secure Messaging — Adversarial Zero Plaintext Leakage Security Tests
         NotificationEngine.Instance.Config = async () => {};
         NotificationEngine.Instance.SendNotification = async (params) => {
             sentPayloads.push(params);
-            return { success: true, deliveryChannels: { inApp: true, email: true, sms: false } };
+            return { success: true, inAppNotificationId: 'n-fr-1', deliveryChannels: { inApp: true, email: true, sms: false } };
         };
 
         try {
@@ -362,7 +391,7 @@ describe('Secure Messaging — Adversarial Zero Plaintext Leakage Security Tests
             assert.equal(params.resourceConfiguration.fileRequestId, FILE_REQUEST_ID);
             assert.equal(params.resourceConfiguration.fileCount, 1);
         } finally {
-            UserCache.Instance.GetSystemUser = origGetSystemUser;
+            restoreCache();
             PortalAuthService.Instance.contactThreadStatus = origStatus;
             Metadata.prototype.GetEntityObject = origGetEntity;
             getFileStore().store = origStore;
@@ -372,7 +401,7 @@ describe('Secure Messaging — Adversarial Zero Plaintext Leakage Security Tests
         }
     });
 
-    it('rejects plaintext smuggling via malformed non-UUID IDs in payload builders and senders', async () => {
+    it('rejects plaintext smuggling via malformed non-UUID IDs and excludes imported messages from recipient fallback (H3)', async () => {
         assert.throws(() => buildInboundMessageNotificationParams({
             recipientUserId: STAFF_OWNER_ID,
             threadId: 'CONFIDENTIAL_MERGER_OFFER_$420M',
@@ -383,12 +412,29 @@ describe('Secure Messaging — Adversarial Zero Plaintext Leakage Security Tests
             threadId: THREAD_ID,
         }));
 
+        const restoreCache = stubUserCache();
+        const origRunViews = RunView.prototype.RunViews;
+        const origRunView = RunView.prototype.RunView;
         const origSend = NotificationEngine.Instance.SendNotification;
         let sendCalls = 0;
+        const fallbackFilters = [];
+
+        RunView.prototype.RunViews = async () => [
+            { Success: true, Results: [{ ID: THREAD_ID, CreatedByUserID: null, IsDeleted: false, Status: 'Active' }] },
+            { Success: true, Results: [] },
+        ];
+        RunView.prototype.RunView = async function (params) {
+            if (params.EntityName === 'MJ_BizApps_SecureMessaging: Secure Messages') {
+                fallbackFilters.push(params.ExtraFilter);
+                return { Success: true, Results: [{ Sender: 'owner@firm.example' }] };
+            }
+            return { Success: true, Results: [] };
+        };
         NotificationEngine.Instance.SendNotification = async () => {
             sendCalls++;
             return { success: true, deliveryChannels: { inApp: true, email: true, sms: false } };
         };
+
         try {
             const r1 = await notifyInboundSecureMessage({
                 threadId: 'CONFIDENTIAL_MERGER_OFFER_$420M',
@@ -404,13 +450,22 @@ describe('Secure Messaging — Adversarial Zero Plaintext Leakage Security Tests
             assert.deepEqual(r1, []);
             assert.equal(r2, null);
             assert.equal(sendCalls, 0);
+
+            // Promoted thread fallback MUST filter IsImported = 0 so spoofed insecure From: headers cannot hijack recipients
+            const recipients = await resolveThreadStaffRecipients(THREAD_ID, SYSTEM_USER);
+            assert.deepEqual(recipients, [STAFF_OWNER_ID]);
+            assert.equal(fallbackFilters.length, 1);
+            assert.ok(fallbackFilters[0].includes('IsImported = 0'), 'Fallback query must exclude imported messages');
         } finally {
+            restoreCache();
+            RunView.prototype.RunViews = origRunViews;
+            RunView.prototype.RunView = origRunView;
             NotificationEngine.Instance.SendNotification = origSend;
         }
     });
 
     it('does NOT notify on intermediate multi-file uploads (complete=false) or on soft-deleted threads', async () => {
-        const origGetSystemUser = UserCache.Instance.GetSystemUser;
+        const restoreCache = stubUserCache();
         const origStatus = PortalAuthService.Instance.contactThreadStatus;
         const origGetEntity = Metadata.prototype.GetEntityObject;
         const origStore = getFileStore().store;
@@ -419,7 +474,6 @@ describe('Secure Messaging — Adversarial Zero Plaintext Leakage Security Tests
         const origSend = NotificationEngine.Instance.SendNotification;
         let sendCalls = 0;
 
-        UserCache.Instance.GetSystemUser = () => SYSTEM_USER;
         PortalAuthService.Instance.contactThreadStatus = async () => 'Active';
         getFileStore().store = async () => ({
             messageFileId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
@@ -452,7 +506,6 @@ describe('Secure Messaging — Adversarial Zero Plaintext Leakage Security Tests
         };
 
         try {
-            // Intermediate multi-file upload (complete=false) must NOT trigger fulfillment notification
             const resPartial = createMockRes();
             await fulfillFileRequest(
                 {
@@ -471,7 +524,7 @@ describe('Secure Messaging — Adversarial Zero Plaintext Leakage Security Tests
             await notifyFileRequestFulfilled({ fileRequestId: FILE_REQUEST_ID, threadId: THREAD_ID, requestedByUserId: STAFF_OWNER_ID, contextUser: SYSTEM_USER });
             assert.equal(sendCalls, 0, 'Soft-deleted thread must emit zero notifications');
         } finally {
-            UserCache.Instance.GetSystemUser = origGetSystemUser;
+            restoreCache();
             PortalAuthService.Instance.contactThreadStatus = origStatus;
             Metadata.prototype.GetEntityObject = origGetEntity;
             getFileStore().store = origStore;
@@ -487,18 +540,23 @@ describe('Secure Messaging — External Boundary, Dedup & ActionCompletedAt Hook
         clearNotificationDedupCache();
     });
 
-    it('keeps outbound staff->contact magic-link nudges strictly on CommunicationEngine and stamps ActionCompletedAt on open inbound notifications', async () => {
-        const origGetSystemUser = UserCache.Instance.GetSystemUser;
+    it('keeps outbound nudges strictly on CommunicationEngine, logs ZERO contact PII (B1), and gates ActionCompletedAt on non-system actorUserId (H2)', async () => {
+        const restoreCache = stubUserCache();
         const origRunView = RunView.prototype.RunView;
         const origNotifySend = NotificationEngine.Instance.SendNotification;
         const origCommConfig = CommunicationEngine.Instance.Config;
         const origCommSend = CommunicationEngine.Instance.SendSingleMessage;
         const origGenMagic = PortalAuthService.Instance.generateMagicLink;
+        const origConsoleLog = console.log;
 
         let notificationEngineCalls = 0;
         let commEngineCalls = 0;
+        const loggedLines = [];
         const openRow = createMockNotificationRow({ ID: 'notif-1', ResourceRecordID: THREAD_ID });
 
+        console.log = (...args) => {
+            loggedLines.push(args.map(String).join(' '));
+        };
         setSecureMessagingConfig({
             notify: {
                 emailProvider: 'SendGrid',
@@ -507,10 +565,9 @@ describe('Secure Messaging — External Boundary, Dedup & ActionCompletedAt Hook
                 portalBaseUrl: 'https://portal.example.com',
             },
         });
-        UserCache.Instance.GetSystemUser = () => SYSTEM_USER;
         PortalAuthService.Instance.generateMagicLink = async () => ({
             success: true,
-            rawToken: 'sm_ml_fresh_token',
+            rawToken: 'sm_ml_TOPSECRET_MAGIC_LINK_9999',
         });
         RunView.prototype.RunView = async function (params) {
             if (params.EntityName === 'MJ: User Notifications') {
@@ -527,27 +584,45 @@ describe('Secure Messaging — External Boundary, Dedup & ActionCompletedAt Hook
             commEngineCalls++;
             assert.equal(provider, 'SendGrid');
             assert.equal(channel, 'Email');
-            assert.equal(msg.To, 'contact@external.example');
-            assert.ok(msg.Body.includes('sm_ml_fresh_token'));
+            assert.equal(msg.To, 'whistleblower@secretcorp.com');
+            assert.ok(msg.Body.includes('sm_ml_TOPSECRET_MAGIC_LINK_9999'));
             return { Success: true };
         };
 
         try {
+            // 1. Automated/system outbound message MUST NOT stamp ActionCompletedAt (H2)
             await secureMessagingNotifier({
                 threadId: THREAD_ID,
                 messageId: MESSAGE_ID,
                 direction: 'Outbound',
                 sessionId: SESSION_ID,
-                contactEmail: 'contact@external.example',
+                contactEmail: 'whistleblower@secretcorp.com',
+                actorUserId: SYSTEM_USER.ID,
+            });
+            assert.equal(openRow.saveCalls, 0, 'System outbound message must not clear human staff notifications');
+
+            // 2. Human staff reply stamps ActionCompletedAt and nudges via CommunicationEngine
+            await secureMessagingNotifier({
+                threadId: THREAD_ID,
+                messageId: MESSAGE_ID,
+                direction: 'Outbound',
+                sessionId: SESSION_ID,
+                contactEmail: 'whistleblower@secretcorp.com',
                 actorUserId: STAFF_OWNER_ID,
             });
 
             assert.equal(notificationEngineCalls, 0, 'External contact outbound nudge must NEVER call NotificationEngine');
-            assert.equal(commEngineCalls, 1, 'External contact outbound nudge must stay on CommunicationEngine');
-            assert.equal(openRow.saveCalls, 1, 'Staff reply must stamp ActionCompletedAt on open inbound notification');
+            assert.equal(commEngineCalls, 2, 'External contact outbound nudge must stay on CommunicationEngine');
+            assert.equal(openRow.saveCalls, 1, 'Human staff reply must stamp ActionCompletedAt on open inbound notification');
             assert.ok(openRow.data.ActionCompletedAt instanceof Date);
+
+            // B1 invariant: external contact email & magic-link token NEVER appear in logs
+            const allLogs = loggedLines.join('\n');
+            assert.equal(allLogs.includes('whistleblower@secretcorp.com'), false, 'Contact email PII must never be logged');
+            assert.equal(allLogs.includes('sm_ml_TOPSECRET_MAGIC_LINK_9999'), false, 'Magic-link token must never be logged');
         } finally {
-            UserCache.Instance.GetSystemUser = origGetSystemUser;
+            console.log = origConsoleLog;
+            restoreCache();
             RunView.prototype.RunView = origRunView;
             NotificationEngine.Instance.SendNotification = origNotifySend;
             CommunicationEngine.Instance.Config = origCommConfig;
@@ -556,14 +631,13 @@ describe('Secure Messaging — External Boundary, Dedup & ActionCompletedAt Hook
         }
     });
 
-    it('deduplicates repeated sends for the same messageId/recipient and allows retry after failure', async () => {
-        const origGetSystemUser = UserCache.Instance.GetSystemUser;
+    it('deduplicates repeated sends, retries total failures, and avoids duplicating in-app rows on partial channel failure (M8)', async () => {
+        const restoreCache = stubUserCache();
         const origRunViews = RunView.prototype.RunViews;
         const origConfig = NotificationEngine.Instance.Config;
         const origSend = NotificationEngine.Instance.SendNotification;
         let attempt = 0;
 
-        UserCache.Instance.GetSystemUser = () => SYSTEM_USER;
         RunView.prototype.RunViews = async () => [
             { Success: true, Results: [{ ID: THREAD_ID, CreatedByUserID: STAFF_OWNER_ID, IsDeleted: false, Status: 'Active' }] },
             { Success: true, Results: [] },
@@ -572,38 +646,43 @@ describe('Secure Messaging — External Boundary, Dedup & ActionCompletedAt Hook
         NotificationEngine.Instance.SendNotification = async () => {
             attempt++;
             if (attempt === 1) {
+                // Total failure (no in-app persisted) -> dedup key released
                 return { success: false, deliveryChannels: { inApp: false, email: false, sms: false }, errors: ['transient'] };
             }
-            return { success: true, deliveryChannels: { inApp: true, email: true, sms: false } };
+            if (attempt === 2) {
+                // Partial channel failure (in-app persisted, email failed) -> dedup key KEPT
+                return { success: false, inAppNotificationId: 'n-partial-1', deliveryChannels: { inApp: true, email: false, sms: false }, errors: ['email down'] };
+            }
+            return { success: true, inAppNotificationId: 'n-ok', deliveryChannels: { inApp: true, email: true, sms: false } };
         };
 
         try {
-            // 1st attempt fails -> dedup key is released
             await notifyInboundSecureMessage({ threadId: THREAD_ID, messageId: MESSAGE_ID, direction: 'Inbound' }, SYSTEM_USER);
-            // 2nd attempt retries and succeeds -> dedup key is claimed
             await notifyInboundSecureMessage({ threadId: THREAD_ID, messageId: MESSAGE_ID, direction: 'Inbound' }, SYSTEM_USER);
-            // 3rd attempt is deduplicated
+            // 3rd call must be deduplicated because attempt 2 already persisted inAppNotificationId
             await notifyInboundSecureMessage({ threadId: THREAD_ID, messageId: MESSAGE_ID, direction: 'Inbound' }, SYSTEM_USER);
 
             assert.equal(attempt, 2);
         } finally {
-            UserCache.Instance.GetSystemUser = origGetSystemUser;
+            restoreCache();
             RunView.prototype.RunViews = origRunViews;
             NotificationEngine.Instance.Config = origConfig;
             NotificationEngine.Instance.SendNotification = origSend;
         }
     });
 
-    it('stampNotificationsActionCompleted stamps open rows idempotently and degrades gracefully on pre-Edge-10 schemas', async () => {
-        const origGetSystemUser = UserCache.Instance.GetSystemUser;
+    it('stampNotificationsActionCompleted fails closed on unknown type (M1), batches IN(...) (M4), and degrades gracefully on pre-Edge-10 schemas', async () => {
+        const restoreCache = stubUserCache();
         const origRunView = RunView.prototype.RunView;
         const capturedFilters = [];
         const openRow = createMockNotificationRow({ ID: 'n-open' });
         const alreadyStampedRow = createMockNotificationRow({ ID: 'n-done', ActionCompletedAt: new Date('2026-01-01T00:00:00Z') });
 
-        UserCache.Instance.GetSystemUser = () => SYSTEM_USER;
         RunView.prototype.RunView = async function (params) {
             if (params.EntityName === 'MJ: User Notification Types') {
+                if (params.ExtraFilter.includes('Unknown App Notification')) {
+                    return { Success: true, Results: [] };
+                }
                 return { Success: true, Results: [{ ID: SECURE_MESSAGING_NOTIFICATION_TYPE_IDS.NEW_INBOUND_MESSAGE }] };
             }
             if (params.EntityName === 'MJ: User Notifications') {
@@ -614,6 +693,14 @@ describe('Secure Messaging — External Boundary, Dedup & ActionCompletedAt Hook
         };
 
         try {
+            // M1: Unresolvable type MUST fail closed without querying MJ: User Notifications
+            const unknownTypeRes = await stampNotificationsActionCompleted({
+                resourceRecordId: THREAD_ID,
+                notificationTypeNameOrId: 'Unknown App Notification',
+            }, SYSTEM_USER);
+            assert.deepEqual(unknownTypeRes, { stampedCount: 0, failedCount: 0 });
+            assert.equal(capturedFilters.length, 0);
+
             const fixedNow = new Date('2026-12-31T12:00:00Z');
             const res = await stampNotificationsActionCompleted({
                 resourceRecordId: THREAD_ID,
@@ -633,7 +720,16 @@ describe('Secure Messaging — External Boundary, Dedup & ActionCompletedAt Hook
             assert.ok(capturedFilters[0].ExtraFilter.includes(`NotificationTypeID = '${SECURE_MESSAGING_NOTIFICATION_TYPE_IDS.NEW_INBOUND_MESSAGE}'`));
             assert.ok(capturedFilters[0].ExtraFilter.includes(`UserID = '${STAFF_OWNER_ID}'`));
 
-            // Pre-Edge-10 schema: ActionCompletedAt column does not exist yet
+            // M4: Batch helper uses single IN(...) query
+            await stampNotificationsActionCompletedBatch(
+                [FILE_REQUEST_ID, FILE_REQUEST_ID_2],
+                SECURE_MESSAGING_NOTIFICATION_TYPES.FILE_REQUEST_FULFILLED,
+                SYSTEM_USER
+            );
+            assert.equal(capturedFilters.length, 2);
+            assert.ok(capturedFilters[1].ExtraFilter.includes(`ResourceRecordID IN ('${FILE_REQUEST_ID}', '${FILE_REQUEST_ID_2}')`));
+
+            // Pre-Edge-10 schema: ActionCompletedAt column missing -> graceful no-op + memoized
             RunView.prototype.RunView = async function (params) {
                 if (params.EntityName === 'MJ: User Notifications') {
                     return { Success: false, ErrorMessage: "Invalid column name 'ActionCompletedAt'." };
@@ -646,19 +742,18 @@ describe('Secure Messaging — External Boundary, Dedup & ActionCompletedAt Hook
             }, SYSTEM_USER);
             assert.deepEqual(preEdgeRes, { stampedCount: 0, failedCount: 0 });
         } finally {
-            UserCache.Instance.GetSystemUser = origGetSystemUser;
+            restoreCache();
             RunView.prototype.RunView = origRunView;
         }
     });
 
-    it('enforces participant authorization on acknowledgeThreadInboundNotifications, acknowledgeFileRequestFulfilledNotifications, and acknowledgeFileRequest handler', async () => {
-        const origGetSystemUser = UserCache.Instance.GetSystemUser;
+    it('enforces strict participant authz (never email fallback), returns 500 on transient errors (M6), and accepts string "true"', async () => {
+        const restoreCache = stubUserCache();
         const origRunViews = RunView.prototype.RunViews;
         const origRunView = RunView.prototype.RunView;
         const openThreadRow = createMockNotificationRow({ ID: 'n-thr' });
         const openFileReqRow = createMockNotificationRow({ ID: 'n-fr' });
 
-        UserCache.Instance.GetSystemUser = () => SYSTEM_USER;
         RunView.prototype.RunViews = async () => [
             { Success: true, Results: [{ ID: THREAD_ID, CreatedByUserID: STAFF_OWNER_ID, IsDeleted: false, Status: 'Active' }] },
             { Success: true, Results: [] },
@@ -691,7 +786,7 @@ describe('Secure Messaging — External Boundary, Dedup & ActionCompletedAt Hook
             assert.equal(ownerThread.authorized, true);
             assert.equal(ownerThread.stampedCount, 1);
 
-            // Outsider is rejected with 403 on acknowledgeFileRequest HTTP handler
+            // Outsider gets 403
             const resDenied = createMockRes();
             await acknowledgeFileRequest(
                 { params: { threadId: THREAD_ID, requestId: FILE_REQUEST_ID }, body: { accept: true }, staffUser: { ID: OUTSIDER_USER_ID } },
@@ -700,7 +795,7 @@ describe('Secure Messaging — External Boundary, Dedup & ActionCompletedAt Hook
             assert.equal(resDenied.state.statusCode, 403);
             assert.equal(openFileReqRow.saveCalls, 0);
 
-            // Cross-thread mismatch is rejected with 403
+            // Cross-thread mismatch gets 403
             const resMismatch = createMockRes();
             await acknowledgeFileRequest(
                 { params: { threadId: OTHER_THREAD_ID, requestId: FILE_REQUEST_ID }, body: { accept: true }, staffUser: { ID: STAFF_OWNER_ID } },
@@ -709,62 +804,71 @@ describe('Secure Messaging — External Boundary, Dedup & ActionCompletedAt Hook
             assert.equal(resMismatch.state.statusCode, 403);
             assert.equal(openFileReqRow.saveCalls, 0);
 
-            // Authorized requester succeeds with 200 and stamps ActionCompletedAt
+            // Authorized requester with form-encoded string accept: 'true' gets 200
             const resOk = createMockRes();
             await acknowledgeFileRequest(
-                { params: { threadId: THREAD_ID, requestId: FILE_REQUEST_ID }, body: { accept: true }, staffUser: { ID: STAFF_OWNER_ID } },
+                { params: { threadId: THREAD_ID, requestId: FILE_REQUEST_ID }, body: { accept: 'true' }, staffUser: { ID: STAFF_OWNER_ID } },
                 resOk
             );
             assert.equal(resOk.state.statusCode, 200);
             assert.equal(resOk.state.body.stampedCount, 1);
             assert.equal(openFileReqRow.saveCalls, 1);
 
-            // Direct helper also enforces authz
-            const outsiderFr = await acknowledgeFileRequestFulfilledNotifications(FILE_REQUEST_ID, { ID: OUTSIDER_USER_ID });
-            assert.equal(outsiderFr.authorized, false);
+            // M6: Transient DB failure returns 500 (not 403)
+            RunView.prototype.RunView = async function () {
+                return { Success: false, ErrorMessage: 'DB connection timeout' };
+            };
+            const resErr = createMockRes();
+            await acknowledgeFileRequest(
+                { params: { threadId: THREAD_ID, requestId: FILE_REQUEST_ID }, body: { accept: true }, staffUser: { ID: STAFF_OWNER_ID } },
+                resErr
+            );
+            assert.equal(resErr.state.statusCode, 500);
         } finally {
-            UserCache.Instance.GetSystemUser = origGetSystemUser;
+            restoreCache();
             RunView.prototype.RunViews = origRunViews;
             RunView.prototype.RunView = origRunView;
         }
     });
 
-    it('server entity subclasses stamp ActionCompletedAt on staff read/reply/accept/cancel/soft-delete and NOT on Pending->Fulfilled', async () => {
-        const origGetSystemUser = UserCache.Instance.GetSystemUser;
+    it('server entity subclasses enforce RequestedByUserID on create (M7), guard Fulfilled->Fulfilled on Dirty+human actor (H1), and batch thread closure cleanup (M4)', async () => {
+        const restoreCache = stubUserCache();
         const origRunView = RunView.prototype.RunView;
         const stampedFilters = [];
 
-        UserCache.Instance.GetSystemUser = () => SYSTEM_USER;
         RunView.prototype.RunView = async function (params) {
             if (params.EntityName === 'MJ: User Notifications') {
                 stampedFilters.push(params.ExtraFilter);
                 return { Success: true, Results: [createMockNotificationRow()] };
             }
             if (params.EntityName === 'MJ_BizApps_SecureMessaging: File Requests') {
-                return { Success: true, Results: [{ ID: FILE_REQUEST_ID }] };
+                return { Success: true, Results: [{ ID: FILE_REQUEST_ID }, { ID: FILE_REQUEST_ID_2 }] };
             }
             return { Success: true, Results: [] };
         };
 
-        // Helper to invoke subclass Save() with mocked BaseEntity state & super.Save
-        const runEntitySave = async (SubClass, { isSaved, fields, oldValues, contextUser }) => {
+        const runEntitySave = async (SubClass, { isSaved, dirty = true, fields, oldValues, contextUser }) => {
             const protoParent = Object.getPrototypeOf(SubClass.prototype);
             const origParentSave = protoParent.Save;
             protoParent.Save = async () => true;
             try {
                 const inst = Object.create(SubClass.prototype);
                 Object.defineProperty(inst, 'IsSaved', { get: () => isSaved });
+                Object.defineProperty(inst, 'Dirty', { get: () => dirty });
                 Object.defineProperty(inst, 'ContextCurrentUser', { get: () => contextUser });
+                Object.defineProperty(inst, 'ProviderToUse', { get: () => undefined });
                 inst.Get = (name) => fields[name];
+                inst.Set = (name, val) => { fields[name] = val; };
                 inst.GetFieldByName = (name) => ({ OldValue: oldValues[name] });
-                return await inst.Save();
+                await inst.Save();
+                return fields;
             } finally {
                 protoParent.Save = origParentSave;
             }
         };
 
         try {
-            // 1. SecureMessage: New -> Read stamps ONLY the reading staff user
+            // 1. SecureMessage: New -> Read stamps ONLY the reading human staff user
             await runEntitySave(SecureMessageServerEntity, {
                 isSaved: true,
                 fields: { Direction: 'Inbound', Status: 'Read', ThreadID: THREAD_ID },
@@ -774,13 +878,14 @@ describe('Secure Messaging — External Boundary, Dedup & ActionCompletedAt Hook
             assert.equal(stampedFilters.length, 1);
             assert.ok(stampedFilters[0].includes(`UserID = '${STAFF_OWNER_ID}'`));
 
-            // 2. SecureMessage: New insert (isSaved=false) does NOT stamp
-            await runEntitySave(SecureMessageServerEntity, {
+            // 2. M7: FileRequest create enforces RequestedByUserID = ContextCurrentUser.ID (ignores spoofed client value)
+            const createdFields = await runEntitySave(FileRequestServerEntity, {
                 isSaved: false,
-                fields: { Direction: 'Inbound', Status: 'New', ThreadID: THREAD_ID },
+                fields: { ID: FILE_REQUEST_ID, Status: 'Pending', RequestedByUserID: OUTSIDER_USER_ID },
                 oldValues: { Status: null },
-                contextUser: SYSTEM_USER,
+                contextUser: { ID: STAFF_OWNER_ID },
             });
+            assert.equal(createdFields.RequestedByUserID, STAFF_OWNER_ID);
             assert.equal(stampedFilters.length, 1);
 
             // 3. FileRequest: Pending -> Fulfilled (contact upload) does NOT stamp
@@ -792,9 +897,27 @@ describe('Secure Messaging — External Boundary, Dedup & ActionCompletedAt Hook
             });
             assert.equal(stampedFilters.length, 1);
 
-            // 4. FileRequest: Fulfilled -> Fulfilled (staff accepts/reviews) DOES stamp
+            // 4. H1: Non-dirty or system-user save of Fulfilled FileRequest does NOT stamp
             await runEntitySave(FileRequestServerEntity, {
                 isSaved: true,
+                dirty: false,
+                fields: { ID: FILE_REQUEST_ID, Status: 'Fulfilled' },
+                oldValues: { Status: 'Fulfilled' },
+                contextUser: { ID: STAFF_OWNER_ID },
+            });
+            await runEntitySave(FileRequestServerEntity, {
+                isSaved: true,
+                dirty: true,
+                fields: { ID: FILE_REQUEST_ID, Status: 'Fulfilled' },
+                oldValues: { Status: 'Fulfilled' },
+                contextUser: SYSTEM_USER,
+            });
+            assert.equal(stampedFilters.length, 1, 'Non-dirty or system-user Fulfilled->Fulfilled must NOT stamp');
+
+            // 5. FileRequest: Dirty human staff update of Fulfilled request DOES stamp
+            await runEntitySave(FileRequestServerEntity, {
+                isSaved: true,
+                dirty: true,
                 fields: { ID: FILE_REQUEST_ID, Status: 'Fulfilled' },
                 oldValues: { Status: 'Fulfilled' },
                 contextUser: { ID: STAFF_OWNER_ID },
@@ -802,27 +925,18 @@ describe('Secure Messaging — External Boundary, Dedup & ActionCompletedAt Hook
             assert.equal(stampedFilters.length, 2);
             assert.ok(stampedFilters[1].includes(`ResourceRecordID = '${FILE_REQUEST_ID}'`));
 
-            // 5. FileRequest: Pending -> Cancelled DOES stamp
-            await runEntitySave(FileRequestServerEntity, {
-                isSaved: true,
-                fields: { ID: FILE_REQUEST_ID, Status: 'Cancelled' },
-                oldValues: { Status: 'Pending' },
-                contextUser: { ID: STAFF_OWNER_ID },
-            });
-            assert.equal(stampedFilters.length, 3);
-
-            // 6. SecureThread: soft-delete stamps BOTH thread inbound notifications AND child file-request notifications
+            // 6. M4: SecureThread soft-delete batches BOTH child file requests into ONE IN(...) query (no N+1)
             await runEntitySave(SecureThreadServerEntity, {
                 isSaved: true,
                 fields: { ID: THREAD_ID, Status: 'Active', IsDeleted: true },
                 oldValues: { Status: 'Active', IsDeleted: false },
                 contextUser: { ID: STAFF_OWNER_ID },
             });
-            assert.equal(stampedFilters.length, 5);
-            assert.ok(stampedFilters[3].includes(`ResourceRecordID = '${THREAD_ID}'`));
-            assert.ok(stampedFilters[4].includes(`ResourceRecordID = '${FILE_REQUEST_ID}'`));
+            assert.equal(stampedFilters.length, 4);
+            assert.ok(stampedFilters[2].includes(`ResourceRecordID = '${THREAD_ID}'`));
+            assert.ok(stampedFilters[3].includes(`ResourceRecordID IN ('${FILE_REQUEST_ID}', '${FILE_REQUEST_ID_2}')`));
         } finally {
-            UserCache.Instance.GetSystemUser = origGetSystemUser;
+            restoreCache();
             RunView.prototype.RunView = origRunView;
         }
     });

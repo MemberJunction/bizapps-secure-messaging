@@ -38,6 +38,7 @@ const USER_NOTIFICATIONS_ENTITY_NAME = 'MJ: User Notifications';
 const USER_NOTIFICATION_TYPES_ENTITY_NAME = 'MJ: User Notification Types';
 
 const UUID_REGEX = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+const BATCH_CHUNK_SIZE = 200;
 
 /**
  * Generic, static notification copy enforcing the Zero Plaintext Leakage security invariant.
@@ -70,6 +71,7 @@ export interface BuildInboundNotificationInput {
     recipientUserId: string;
     threadId: string;
     messageId?: string;
+    /** Optional `MJ: Resource Types.ID` (NOT an Entity ID). Omit unless a valid Resource Type ID is known. */
     resourceTypeId?: string;
 }
 
@@ -79,6 +81,7 @@ export interface BuildFileRequestFulfilledNotificationInput {
     fileRequestId: string;
     threadId: string;
     fileCount?: number;
+    /** Optional `MJ: Resource Types.ID` (NOT an Entity ID). Omit unless a valid Resource Type ID is known. */
     resourceTypeId?: string;
 }
 
@@ -88,13 +91,16 @@ export interface FileRequestFulfilledEvent {
     threadId: string;
     requestedByUserId?: string | null;
     fileCount?: number;
+    /** Optional fulfillment timestamp used to scope dedup if a request is reopened & re-fulfilled. */
+    fulfilledAt?: Date | string | null;
     contextUser?: UserInfo;
 }
 
 /** Options for {@link stampNotificationsActionCompleted}. */
 export interface StampActionCompletedOptions {
     resourceRecordId: string;
-    notificationTypeNameOrId?: string;
+    /** Required notification type name or UUID — prevents accidentally stamping unrelated apps' notifications. */
+    notificationTypeNameOrId: string;
     userId?: string;
     completedAt?: Date;
 }
@@ -108,6 +114,8 @@ export interface StampActionCompletedResult {
 /** Outcome returned by participant-authorized acknowledgement helpers. */
 export interface AcknowledgeNotificationResult extends StampActionCompletedResult {
     authorized: boolean;
+    /** Present when a transient backend error occurred (distinct from `authorized: false` access denial). */
+    error?: string;
 }
 
 interface ThreadOwnerRow {
@@ -127,13 +135,14 @@ interface OutboundSenderRow {
 
 interface UserIdRow {
     ID: string;
+    IsActive?: boolean;
 }
 
 interface NotificationTypeIdRow {
     ID: string;
 }
 
-/* ─── Bounded in-memory deduplication guard ─── */
+/* ─── Bounded in-memory deduplication guard (per-process) ─── */
 
 const MAX_DEDUP_KEYS = 2000;
 const _sentNotificationKeys = new Set<string>();
@@ -156,9 +165,10 @@ function releaseDedupKey(key: string): void {
     _sentNotificationKeys.delete(key);
 }
 
-/** Clears the in-process notification deduplication cache (intended for unit tests). */
+/** Clears the in-process notification deduplication cache and memoized schema probe (intended for unit tests). */
 export function clearNotificationDedupCache(): void {
     _sentNotificationKeys.clear();
+    _actionCompletedAtColumnAvailable = null;
 }
 
 /* ─── Validation & Zero-Plaintext Opaque Reference Helpers ─── */
@@ -202,14 +212,12 @@ function deduplicateUserIds(ids: readonly (string | null | undefined)[]): string
     return result;
 }
 
-function resolveEntityIdBestEffort(entityName: string): string | undefined {
-    try {
-        const md = new Metadata();
-        const entity = md.EntityByName(entityName);
-        return isValidUuid(entity?.ID) ? entity.ID : undefined;
-    } catch {
-        return undefined;
+/** Returns true when `userId` matches the system user's ID (case-insensitive). */
+export function isSystemUserId(userId: string | null | undefined, systemUser?: UserInfo | null): boolean {
+    if (!isValidUuid(userId) || !isValidUuid(systemUser?.ID)) {
+        return false;
     }
+    return userId.trim().toLowerCase() === systemUser.ID.trim().toLowerCase();
 }
 
 /* ─── Pure Zero-Plaintext Payload Builders ─── */
@@ -222,6 +230,9 @@ function resolveEntityIdBestEffort(entityName: string): string | undefined {
  * optional `resourceTypeId`) and static generic copy. Message bodies, decrypted plaintext,
  * confidential subject lines, sender identities/emails, and magic-link tokens can never enter
  * `title`, `message`, `templateData`, or `resourceConfiguration`.
+ *
+ * Note: `resourceTypeId` is intentionally omitted unless the caller passes a verified
+ * `MJ: Resource Types.ID` (NEVER an `MJ: Entities.ID`, which would violate the ResourceTypeID FK).
  */
 export function buildInboundMessageNotificationParams(
     input: BuildInboundNotificationInput
@@ -343,27 +354,96 @@ export async function sendUnifiedInboxNotification(
     return NotificationEngine.Instance.SendNotification(params as SendNotificationParams, contextUser);
 }
 
-/* ─── Strict Participant-Only Staff Recipient Resolution ─── */
+/* ─── Strict Participant-Only Staff Recipient & Authorization Resolution ─── */
 
-async function resolveUsersByEmails(emails: readonly string[], systemUser: UserInfo): Promise<string[]> {
+/**
+ * Filters candidate staff user IDs to exclude the system user and any deactivated (`IsActive = false`)
+ * user accounts. Uses `UserCache.Instance.Users` first and queries `MJ: Users` for any IDs not in
+ * cache (when `UserCache` is populated or `MJ: Users` responds).
+ */
+async function filterActiveHumanStaffUsers(
+    candidateIds: readonly string[],
+    systemUser: UserInfo
+): Promise<string[]> {
+    const humanIds = deduplicateUserIds(candidateIds).filter(id => !isSystemUserId(id, systemUser));
+    if (humanIds.length === 0) return [];
+
+    const cachedUsers = Array.isArray(UserCache.Instance?.Users) ? UserCache.Instance.Users : [];
+    const byId = new Map<string, { IsActive?: boolean }>();
+    for (const u of cachedUsers) {
+        if (isValidUuid(u?.ID)) {
+            byId.set(u.ID.trim().toLowerCase(), u);
+        }
+    }
+
+    const active: string[] = [];
+    const missingFromCache: string[] = [];
+
+    for (const id of humanIds) {
+        const cached = byId.get(id.toLowerCase());
+        if (cached) {
+            if (cached.IsActive !== false) {
+                active.push(id);
+            }
+        } else {
+            missingFromCache.push(id);
+        }
+    }
+
+    if (missingFromCache.length > 0) {
+        try {
+            const inClause = missingFromCache.map(id => `'${EscapeSQLString(id)}'`).join(', ');
+            const rv = new RunView();
+            const res = await rv.RunView<UserIdRow>({
+                EntityName: 'MJ: Users',
+                ExtraFilter: `ID IN (${inClause})`,
+                Fields: ['ID', 'IsActive'],
+                ResultType: 'simple',
+            }, systemUser);
+            if (res.Success && Array.isArray(res.Results) && res.Results.length > 0) {
+                const dbMap = new Map<string, boolean>();
+                for (const row of res.Results) {
+                    if (isValidUuid(row.ID)) {
+                        dbMap.set(row.ID.trim().toLowerCase(), row.IsActive !== false);
+                    }
+                }
+                for (const id of missingFromCache) {
+                    // Fail closed: allow only confirmed active rows.
+                    if (dbMap.get(id.toLowerCase()) === true) {
+                        active.push(id);
+                    }
+                }
+            } else if (!res.Success) {
+                // Fail closed on query error for unknown users rather than emailing deactivated staff.
+                LogError(`Secure Messaging active-user check failed: ${res.ErrorMessage || 'unknown error'}`);
+            }
+        } catch (e) {
+            LogError(`Secure Messaging active-user lookup error: ${e instanceof Error ? e.message : String(e)}`);
+        }
+    }
+
+    return deduplicateUserIds(active);
+}
+
+async function resolveActiveUsersByEmails(emails: readonly string[], systemUser: UserInfo): Promise<string[]> {
     const normalized = [...new Set(emails.map(e => e.trim().toLowerCase()).filter(Boolean))];
     if (normalized.length === 0) return [];
 
     const matchedIds: string[] = [];
     const missingEmails: string[] = [];
 
-    try {
-        const cachedUsers = new UserCache().Users ?? [];
-        for (const email of normalized) {
-            const hit = cachedUsers.find(u => u.Email?.toLowerCase() === email && isValidUuid(u.ID));
-            if (hit) {
+    const cachedUsers = Array.isArray(UserCache.Instance?.Users) ? UserCache.Instance.Users : [];
+    for (const email of normalized) {
+        const hit = cachedUsers.find(
+            u => u?.Email?.toLowerCase() === email && isValidUuid(u.ID) && !isSystemUserId(u.ID, systemUser)
+        );
+        if (hit) {
+            if (hit.IsActive !== false) {
                 matchedIds.push(hit.ID);
-            } else {
-                missingEmails.push(email);
             }
+        } else {
+            missingEmails.push(email);
         }
-    } catch {
-        missingEmails.push(...normalized);
     }
 
     if (missingEmails.length > 0) {
@@ -377,7 +457,7 @@ async function resolveUsersByEmails(emails: readonly string[], systemUser: UserI
         }, systemUser);
         if (res.Success && res.Results) {
             for (const row of res.Results) {
-                if (isValidUuid(row.ID)) {
+                if (isValidUuid(row.ID) && !isSystemUserId(row.ID, systemUser)) {
                     matchedIds.push(row.ID);
                 }
             }
@@ -388,12 +468,67 @@ async function resolveUsersByEmails(emails: readonly string[], systemUser: UserI
 }
 
 /**
- * Resolves the direct staff owner(s) of a `SecureThread` under strict Tier-0 participant-only
- * isolation (`InheritUpHierarchy = false`, zero broadcast, immediate soft-delete revocation):
+ * Resolves strictly authorized direct staff participants on an active (non-deleted) `SecureThread`
+ * from primary-key UserID grants ONLY (`SecureThread.CreatedByUserID` and `FileRequest.RequestedByUserID`),
+ * mirroring Tier-0 `EntityAccessPolicy` rules 10 & 40 (`InheritUpHierarchy = false`, zero broadcast).
+ *
+ * NEVER consults email strings (so imported/spoofed `Sender` addresses can never grant authorization).
+ */
+export async function resolveAuthorizedThreadStaffUsers(
+    threadId: string,
+    systemUser: UserInfo
+): Promise<string[]> {
+    if (!isValidUuid(threadId)) {
+        return [];
+    }
+    const escapedThreadId = EscapeSQLString(threadId.trim());
+    const rv = new RunView();
+
+    const [threadRes, fileReqRes] = await rv.RunViews([
+        {
+            EntityName: SECURE_THREADS_ENTITY_NAME,
+            ExtraFilter: `ID = '${escapedThreadId}'`,
+            Fields: ['ID', 'CreatedByUserID', 'IsDeleted', 'Status'],
+            MaxRows: 1,
+            ResultType: 'simple',
+        },
+        {
+            EntityName: FILE_REQUESTS_ENTITY_NAME,
+            ExtraFilter: `ThreadID = '${escapedThreadId}' AND RequestedByUserID IS NOT NULL`,
+            Fields: ['RequestedByUserID'],
+            ResultType: 'simple',
+        },
+    ], systemUser);
+
+    if (!threadRes?.Success) {
+        throw new Error(threadRes?.ErrorMessage || 'Failed to load Secure Thread for authorization');
+    }
+    const thread = threadRes.Results?.[0] as ThreadOwnerRow | undefined;
+    if (!thread || thread.IsDeleted) {
+        return [];
+    }
+
+    const candidates: Array<string | null | undefined> = [thread.CreatedByUserID];
+    if (fileReqRes?.Success && Array.isArray(fileReqRes.Results)) {
+        for (const row of fileReqRes.Results as FileRequestStaffRow[]) {
+            candidates.push(row.RequestedByUserID);
+        }
+    }
+
+    return deduplicateUserIds(candidates).filter(id => !isSystemUserId(id, systemUser));
+}
+
+/**
+ * Resolves the active human staff notification recipients of a `SecureThread` under strict Tier-0
+ * participant-only isolation (`InheritUpHierarchy = false`, zero broadcast, immediate soft-delete
+ * revocation, active human staff users only):
  *   1. `SecureThread.CreatedByUserID`
  *   2. `FileRequest.RequestedByUserID` for file requests on the thread
- *   3. Fallback ONLY when (1) + (2) yield no users (e.g. promoted threads): active MJ Users
- *      matching outbound `SecureMessage.Sender` email addresses on the thread.
+ *   3. Fallback ONLY when (1) + (2) yield zero active human users (e.g. promoted threads whose
+ *      `CreatedByUserID` is NULL or system): active MJ Users matching native (`IsImported = 0`)
+ *      outbound `SecureMessage.Sender` email addresses on the thread. Imported insecure-channel
+ *      messages (`IsImported = 1`) are explicitly excluded so spoofed email headers cannot hijack
+ *      recipient resolution.
  */
 export async function resolveThreadStaffRecipients(
     threadId: string,
@@ -433,15 +568,16 @@ export async function resolveThreadStaffRecipients(
         }
     }
 
-    const directRecipients = deduplicateUserIds(candidates);
-    if (directRecipients.length > 0) {
-        return directRecipients;
+    const directActiveRecipients = await filterActiveHumanStaffUsers(deduplicateUserIds(candidates), systemUser);
+    if (directActiveRecipients.length > 0) {
+        return directActiveRecipients;
     }
 
-    // Fallback for promoted/backfilled threads whose CreatedByUserID is NULL.
+    // Fallback for promoted/backfilled threads whose CreatedByUserID is NULL or system user.
+    // Strictly requires IsImported = 0 so spoofed insecure-channel From headers can never become recipients.
     const outboundRes = await rv.RunView<OutboundSenderRow>({
         EntityName: SECURE_MESSAGES_ENTITY_NAME,
-        ExtraFilter: `ThreadID = '${escapedThreadId}' AND Direction = 'Outbound'`,
+        ExtraFilter: `ThreadID = '${escapedThreadId}' AND Direction = 'Outbound' AND IsImported = 0`,
         Fields: ['Sender'],
         OrderBy: 'ReceivedAt DESC',
         MaxRows: 10,
@@ -451,14 +587,14 @@ export async function resolveThreadStaffRecipients(
         return [];
     }
 
-    return resolveUsersByEmails(outboundRes.Results.map(r => r.Sender), systemUser);
+    return resolveActiveUsersByEmails(outboundRes.Results.map(r => r.Sender), systemUser);
 }
 
 /* ─── Unified Inbox Senders ─── */
 
 /**
  * Sends `Secure Messaging: New Inbound Message` via `NotificationEngine.Instance.SendNotification`
- * to each assigned staff owner of the thread when an external contact posts an inbound message.
+ * to each assigned active staff owner of the thread when an external contact posts an inbound message.
  * Strictly enforces Zero Plaintext Leakage and never throws into message persistence.
  */
 export async function notifyInboundSecureMessage(
@@ -477,11 +613,12 @@ export async function notifyInboundSecureMessage(
         const systemUser = contextUser ?? await getSystemUser();
         const recipients = await resolveThreadStaffRecipients(event.threadId, systemUser);
         if (recipients.length === 0) {
-            LogStatus(`Secure Messaging inbound notify: skipped (no active staff owners for thread ${formatOpaqueReference('THR', event.threadId)}).`);
+            LogStatus(
+                `Secure Messaging inbound notify: skipped (no active staff owners for thread ${formatOpaqueReference('THR', event.threadId)}).`
+            );
             return [];
         }
 
-        const resourceTypeId = resolveEntityIdBestEffort(SECURE_THREADS_ENTITY_NAME);
         const results: NotificationResult[] = [];
 
         for (const recipientUserId of recipients) {
@@ -496,12 +633,14 @@ export async function notifyInboundSecureMessage(
                     recipientUserId,
                     threadId: event.threadId,
                     messageId: event.messageId,
-                    resourceTypeId,
                 });
                 const result = await sendUnifiedInboxNotification(params, systemUser);
                 results.push(result);
                 if (!result.success) {
-                    if (dedupKey) releaseDedupKey(dedupKey);
+                    // Only release dedup key if no in-app notification was persisted (prevents duplicate in-app rows on partial channel failure).
+                    if (dedupKey && !result.inAppNotificationId) {
+                        releaseDedupKey(dedupKey);
+                    }
                     LogError(
                         `Secure Messaging inbound notify failed for ${formatOpaqueReference('THR', event.threadId)}: ` +
                         `${(result.errors ?? []).join('; ') || 'unknown error'}`
@@ -522,8 +661,8 @@ export async function notifyInboundSecureMessage(
 
 /**
  * Sends `Secure Messaging: File Request Fulfilled` via `NotificationEngine.Instance.SendNotification`
- * to the requesting staff user (falling back to the thread creator when `RequestedByUserID` is null)
- * when an external contact completes/uploads a file for a `FileRequest`.
+ * to the requesting active staff user (falling back to the thread creator when `RequestedByUserID` is
+ * null/inactive/system) when an external contact completes/uploads a file for a `FileRequest`.
  * Strictly enforces Zero Plaintext Leakage (no filenames, no request title/instructions) and never throws.
  */
 export async function notifyFileRequestFulfilled(
@@ -551,36 +690,44 @@ export async function notifyFileRequestFulfilled(
             return null;
         }
 
-        const recipientUserId = isValidUuid(event.requestedByUserId)
-            ? event.requestedByUserId.trim()
-            : isValidUuid(thread.CreatedByUserID)
-                ? thread.CreatedByUserID.trim()
-                : null;
+        // Prefer active RequestedByUserID; fall back to active thread creator only when needed.
+        let recipientUserId: string | null = null;
+        if (isValidUuid(event.requestedByUserId)) {
+            const activeReq = await filterActiveHumanStaffUsers([event.requestedByUserId], systemUser);
+            recipientUserId = activeReq[0] ?? null;
+        }
+        if (!recipientUserId && isValidUuid(thread.CreatedByUserID)) {
+            const activeOwner = await filterActiveHumanStaffUsers([thread.CreatedByUserID], systemUser);
+            recipientUserId = activeOwner[0] ?? null;
+        }
 
         if (!recipientUserId) {
             LogStatus(
-                `Secure Messaging file-request notify: skipped (no requesting staff user for ${formatOpaqueReference('FRQ', event.fileRequestId)}).`
+                `Secure Messaging file-request notify: skipped (no active requesting staff user for ${formatOpaqueReference('FRQ', event.fileRequestId)}).`
             );
             return null;
         }
 
-        const dedupKey = `filereq:${event.fileRequestId.trim().toLowerCase()}:${recipientUserId.toLowerCase()}`;
+        const fulfilledStamp = event.fulfilledAt
+            ? (event.fulfilledAt instanceof Date ? event.fulfilledAt.toISOString() : String(event.fulfilledAt))
+            : 'fulfilled';
+        const dedupKey = `filereq:${event.fileRequestId.trim().toLowerCase()}:${recipientUserId.toLowerCase()}:${fulfilledStamp}`;
         if (!claimDedupKey(dedupKey)) {
             return null;
         }
 
         try {
-            const resourceTypeId = resolveEntityIdBestEffort(FILE_REQUESTS_ENTITY_NAME);
             const params = buildFileRequestFulfilledNotificationParams({
                 recipientUserId,
                 fileRequestId: event.fileRequestId,
                 threadId: event.threadId,
                 fileCount: event.fileCount,
-                resourceTypeId,
             });
             const result = await sendUnifiedInboxNotification(params, systemUser);
             if (!result.success) {
-                releaseDedupKey(dedupKey);
+                if (!result.inAppNotificationId) {
+                    releaseDedupKey(dedupKey);
+                }
                 LogError(
                     `Secure Messaging file-request notify failed for ${formatOpaqueReference('FRQ', event.fileRequestId)}: ` +
                     `${(result.errors ?? []).join('; ') || 'unknown error'}`
@@ -600,8 +747,35 @@ export async function notifyFileRequestFulfilled(
 
 /* ─── ActionCompletedAt Auto-Completion Sync ─── */
 
+let _actionCompletedAtColumnAvailable: boolean | null = null;
+
+/**
+ * Checks once via Metadata whether `MJ: User Notifications` exposes the Edge 10 `ActionCompletedAt`
+ * field. Returns `false` ONLY when entity metadata is loaded and confirms the column is absent;
+ * returns `true` when present or when metadata isn't loaded (e.g. unit tests) so the SQL query
+ * path still runs with error-based fallback.
+ */
+function hasActionCompletedAtColumn(): boolean {
+    if (_actionCompletedAtColumnAvailable !== null) {
+        return _actionCompletedAtColumnAvailable;
+    }
+    try {
+        const md = new Metadata();
+        const entity = md.EntityByName(USER_NOTIFICATIONS_ENTITY_NAME);
+        if (entity && Array.isArray(entity.Fields) && entity.Fields.length > 0) {
+            _actionCompletedAtColumnAvailable = entity.Fields.some(
+                f => f.Name?.toLowerCase() === 'actioncompletedat'
+            );
+            return _actionCompletedAtColumnAvailable;
+        }
+    } catch {
+        // Metadata not initialized (e.g. standalone unit tests) — let RunView decide.
+    }
+    return true;
+}
+
 async function resolveNotificationTypeId(
-    typeNameOrId: string | undefined,
+    typeNameOrId: string,
     contextUser: UserInfo
 ): Promise<string | null> {
     if (!typeNameOrId) return null;
@@ -669,82 +843,99 @@ function isMissingActionCompletedColumnError(errorMessage: string | undefined): 
 }
 
 /**
- * Stamps `ActionCompletedAt` on open `MJ: User Notifications` rows matching `resourceRecordId`
- * (plus optional `notificationTypeNameOrId` and `userId` filters).
+ * Stamps `ActionCompletedAt` on open `MJ: User Notifications` rows matching one or more
+ * `resourceRecordIds` and a REQUIRED `notificationTypeNameOrId` (chunked at 200 IDs to avoid
+ * N+1 waterfalls and SQL parameter limits).
  *
- * Uses `RunView` with `ResultType: 'entity_object'` and `row.Set('ActionCompletedAt', now)` —
- * NEVER creates `MJ: User Notifications` records directly (creation always routes through
- * `NotificationEngine.Instance.SendNotification`).
- * Fails gracefully (logs and returns counts without throwing), including on pre-Edge-10 databases
- * where `ActionCompletedAt` has not yet been migrated.
+ * Per Wave 4B standards: uses `RunView` with `ResultType: 'entity_object'` and
+ * `row.Set('ActionCompletedAt', now)` + `row.Save()` (works both before and after Edge 10 codegen)
+ * — NEVER creates `MJ: User Notifications` records directly.
+ *
+ * Fail-closed on type resolution: if `notificationTypeNameOrId` cannot be resolved, returns
+ * `{ stampedCount: 0, failedCount: 0 }` rather than stamping unrelated apps' notifications.
  */
-export async function stampNotificationsActionCompleted(
-    options: StampActionCompletedOptions,
-    contextUser?: UserInfo
+export async function stampNotificationsActionCompletedBatch(
+    resourceRecordIds: readonly string[],
+    notificationTypeNameOrId: string,
+    contextUser?: UserInfo,
+    options?: { userId?: string; completedAt?: Date }
 ): Promise<StampActionCompletedResult> {
-    if (!isValidUuid(options.resourceRecordId)) {
+    const validIds = deduplicateUserIds(resourceRecordIds);
+    if (validIds.length === 0) {
         return { stampedCount: 0, failedCount: 0 };
     }
-    if (options.userId !== undefined && !isValidUuid(options.userId)) {
+    if (options?.userId !== undefined && !isValidUuid(options.userId)) {
+        return { stampedCount: 0, failedCount: 0 };
+    }
+    if (!hasActionCompletedAtColumn()) {
         return { stampedCount: 0, failedCount: 0 };
     }
 
     try {
         const effectiveUser = await resolveStampingContextUser(contextUser);
-        const typeId = await resolveNotificationTypeId(options.notificationTypeNameOrId, effectiveUser);
-
-        const filterParts: string[] = [
-            `ResourceRecordID = '${EscapeSQLString(options.resourceRecordId.trim())}'`,
-            'ActionCompletedAt IS NULL',
-        ];
-        if (typeId) {
-            filterParts.push(`NotificationTypeID = '${EscapeSQLString(typeId)}'`);
-        }
-        if (options.userId) {
-            filterParts.push(`UserID = '${EscapeSQLString(options.userId.trim())}'`);
-        }
-
-        const rv = new RunView();
-        const result = await rv.RunView<BaseEntity>({
-            EntityName: USER_NOTIFICATIONS_ENTITY_NAME,
-            ExtraFilter: filterParts.join(' AND '),
-            ResultType: 'entity_object',
-        }, effectiveUser);
-
-        if (!result.Success) {
-            if (isMissingActionCompletedColumnError(result.ErrorMessage)) {
-                LogStatus('Secure Messaging ActionCompletedAt sync: skipped (pre-Edge-10 schema without ActionCompletedAt).');
-                return { stampedCount: 0, failedCount: 0 };
-            }
-            LogError(`Secure Messaging ActionCompletedAt query failed: ${result.ErrorMessage || 'unknown error'}`);
+        const typeId = await resolveNotificationTypeId(notificationTypeNameOrId, effectiveUser);
+        if (!typeId) {
+            // Fail closed: never stamp without a resolved NotificationTypeID.
             return { stampedCount: 0, failedCount: 0 };
         }
 
-        const completedAt = options.completedAt ?? new Date();
+        const completedAt = options?.completedAt ?? new Date();
         let stampedCount = 0;
         let failedCount = 0;
+        const rv = new RunView();
 
-        for (const row of result.Results ?? []) {
-            try {
-                // Idempotent guard against concurrent stamps.
-                if (row.Get('ActionCompletedAt') != null) {
-                    continue;
+        for (let i = 0; i < validIds.length; i += BATCH_CHUNK_SIZE) {
+            const chunk = validIds.slice(i, i + BATCH_CHUNK_SIZE);
+            const recordFilter = chunk.length === 1
+                ? `ResourceRecordID = '${EscapeSQLString(chunk[0])}'`
+                : `ResourceRecordID IN (${chunk.map(id => `'${EscapeSQLString(id)}'`).join(', ')})`;
+
+            const filterParts: string[] = [
+                recordFilter,
+                'ActionCompletedAt IS NULL',
+                `NotificationTypeID = '${EscapeSQLString(typeId)}'`,
+            ];
+            if (options?.userId) {
+                filterParts.push(`UserID = '${EscapeSQLString(options.userId.trim())}'`);
+            }
+
+            const result = await rv.RunView<BaseEntity>({
+                EntityName: USER_NOTIFICATIONS_ENTITY_NAME,
+                ExtraFilter: filterParts.join(' AND '),
+                ResultType: 'entity_object',
+            }, effectiveUser);
+
+            if (!result.Success) {
+                if (isMissingActionCompletedColumnError(result.ErrorMessage)) {
+                    _actionCompletedAtColumnAvailable = false;
+                    LogStatus('Secure Messaging ActionCompletedAt sync: skipped (pre-Edge-10 schema without ActionCompletedAt).');
+                    return { stampedCount, failedCount };
                 }
-                row.Set('ActionCompletedAt', completedAt);
-                const saved = await row.Save();
-                if (saved) {
-                    stampedCount++;
-                } else {
+                LogError(`Secure Messaging ActionCompletedAt query failed: ${result.ErrorMessage || 'unknown error'}`);
+                continue;
+            }
+
+            for (const row of result.Results ?? []) {
+                try {
+                    if (row.Get('ActionCompletedAt') != null) {
+                        continue;
+                    }
+                    row.Set('ActionCompletedAt', completedAt);
+                    const saved = await row.Save();
+                    if (saved) {
+                        stampedCount++;
+                    } else {
+                        failedCount++;
+                        LogError(
+                            `Secure Messaging ActionCompletedAt save failed: ${row.LatestResult?.CompleteMessage || 'unknown error'}`
+                        );
+                    }
+                } catch (rowErr) {
                     failedCount++;
                     LogError(
-                        `Secure Messaging ActionCompletedAt save failed: ${row.LatestResult?.CompleteMessage || 'unknown error'}`
+                        `Secure Messaging ActionCompletedAt row error: ${rowErr instanceof Error ? rowErr.message : String(rowErr)}`
                     );
                 }
-            } catch (rowErr) {
-                failedCount++;
-                LogError(
-                    `Secure Messaging ActionCompletedAt row error: ${rowErr instanceof Error ? rowErr.message : String(rowErr)}`
-                );
             }
         }
 
@@ -753,6 +944,28 @@ export async function stampNotificationsActionCompleted(
         LogError(`Secure Messaging ActionCompletedAt error: ${e instanceof Error ? e.message : String(e)}`);
         return { stampedCount: 0, failedCount: 0 };
     }
+}
+
+/**
+ * Stamps `ActionCompletedAt` on open `MJ: User Notifications` rows for a single `resourceRecordId`
+ * and required `notificationTypeNameOrId`.
+ */
+export async function stampNotificationsActionCompleted(
+    options: StampActionCompletedOptions,
+    contextUser?: UserInfo
+): Promise<StampActionCompletedResult> {
+    if (!isValidUuid(options.resourceRecordId)) {
+        return { stampedCount: 0, failedCount: 0 };
+    }
+    return stampNotificationsActionCompletedBatch(
+        [options.resourceRecordId],
+        options.notificationTypeNameOrId,
+        contextUser,
+        {
+            userId: options.userId,
+            completedAt: options.completedAt,
+        }
+    );
 }
 
 /**
@@ -777,7 +990,8 @@ export async function stampInboundMessageNotificationsCompleted(
 
 /**
  * Stamps `ActionCompletedAt` on open `Secure Messaging: File Request Fulfilled` notifications
- * for a file request (e.g. when staff views/accepts/completes/cancels the file request).
+ * for one or more file requests (e.g. when staff views/accepts/completes/cancels the file request,
+ * or closes/archives/soft-deletes the parent thread).
  */
 export async function stampFileRequestNotificationsCompleted(
     fileRequestId: string,
@@ -797,8 +1011,8 @@ export async function stampFileRequestNotificationsCompleted(
 
 /**
  * Participant-authorized staff acknowledgement for opening/reading a thread's inbound message
- * notifications. Enforces Tier-0 participant ownership before stamping `ActionCompletedAt`
- * scoped strictly to `callerUser.ID`.
+ * notifications. Enforces Tier-0 direct participant ownership (`CreatedByUserID` / `RequestedByUserID`
+ * ONLY — never email fallback) before stamping `ActionCompletedAt` scoped strictly to `callerUser.ID`.
  */
 export async function acknowledgeThreadInboundNotifications(
     threadId: string,
@@ -809,10 +1023,12 @@ export async function acknowledgeThreadInboundNotifications(
     }
     try {
         const systemUser = await resolveStampingContextUser(callerUser);
-        const recipients = await resolveThreadStaffRecipients(threadId, systemUser);
+        if (isSystemUserId(callerUser.ID, systemUser)) {
+            return { authorized: false, stampedCount: 0, failedCount: 0 };
+        }
+        const authorizedUsers = await resolveAuthorizedThreadStaffUsers(threadId, systemUser);
         const callerIdLower = callerUser.ID.trim().toLowerCase();
-        const isParticipant = recipients.some(id => id.toLowerCase() === callerIdLower);
-        if (!isParticipant) {
+        if (!authorizedUsers.some(id => id.toLowerCase() === callerIdLower)) {
             return { authorized: false, stampedCount: 0, failedCount: 0 };
         }
         const stamped = await stampInboundMessageNotificationsCompleted(threadId, systemUser, {
@@ -820,16 +1036,17 @@ export async function acknowledgeThreadInboundNotifications(
         });
         return { authorized: true, ...stamped };
     } catch (e) {
-        LogError(`Secure Messaging acknowledge thread error: ${e instanceof Error ? e.message : String(e)}`);
-        return { authorized: false, stampedCount: 0, failedCount: 0 };
+        const msg = e instanceof Error ? e.message : String(e);
+        LogError(`Secure Messaging acknowledge thread error: ${msg}`);
+        return { authorized: false, stampedCount: 0, failedCount: 0, error: msg };
     }
 }
 
 /**
  * Participant-authorized staff acknowledgement when staff views, accepts, or completes a
  * fulfilled `FileRequest`. Verifies `callerUser` is either `FileRequest.RequestedByUserID` or
- * a direct staff participant on the parent non-deleted `SecureThread` before stamping
- * `ActionCompletedAt` on open `Secure Messaging: File Request Fulfilled` notifications.
+ * a direct staff participant on the parent non-deleted `SecureThread` (never email fallback)
+ * before stamping `ActionCompletedAt` on open `Secure Messaging: File Request Fulfilled` notifications.
  */
 export async function acknowledgeFileRequestFulfilledNotifications(
     fileRequestId: string,
@@ -844,6 +1061,10 @@ export async function acknowledgeFileRequestFulfilledNotifications(
     }
     try {
         const systemUser = await resolveStampingContextUser(callerUser);
+        if (isSystemUserId(callerUser.ID, systemUser)) {
+            return { authorized: false, stampedCount: 0, failedCount: 0 };
+        }
+
         const rv = new RunView();
         const frRes = await rv.RunView<{ ID: string; ThreadID: string; RequestedByUserID: string | null }>({
             EntityName: FILE_REQUESTS_ENTITY_NAME,
@@ -853,7 +1074,11 @@ export async function acknowledgeFileRequestFulfilledNotifications(
             ResultType: 'simple',
         }, systemUser);
 
-        const fr = frRes.Success ? frRes.Results?.[0] : undefined;
+        if (!frRes.Success) {
+            throw new Error(frRes.ErrorMessage || 'Failed to load File Request for authorization');
+        }
+
+        const fr = frRes.Results?.[0];
         if (!fr || !isValidUuid(fr.ThreadID)) {
             return { authorized: false, stampedCount: 0, failedCount: 0 };
         }
@@ -864,8 +1089,14 @@ export async function acknowledgeFileRequestFulfilledNotifications(
             return { authorized: false, stampedCount: 0, failedCount: 0 };
         }
 
-        const threadRecipients = await resolveThreadStaffRecipients(fr.ThreadID, systemUser);
-        const allowedUsers = deduplicateUserIds([fr.RequestedByUserID, ...threadRecipients]);
+        // Verify parent thread is active (non-deleted) and get direct authorized staff participants.
+        const threadStaff = await resolveAuthorizedThreadStaffUsers(fr.ThreadID, systemUser);
+        if (threadStaff.length === 0) {
+            // Thread does not exist or is soft-deleted — Tier-0 soft-delete revokes child access.
+            return { authorized: false, stampedCount: 0, failedCount: 0 };
+        }
+        const allowedUsers = deduplicateUserIds([fr.RequestedByUserID, ...threadStaff])
+            .filter(id => !isSystemUserId(id, systemUser));
         const callerIdLower = callerUser.ID.trim().toLowerCase();
         if (!allowedUsers.some(id => id.toLowerCase() === callerIdLower)) {
             return { authorized: false, stampedCount: 0, failedCount: 0 };
@@ -876,8 +1107,9 @@ export async function acknowledgeFileRequestFulfilledNotifications(
         });
         return { authorized: true, ...stamped };
     } catch (e) {
-        LogError(`Secure Messaging acknowledge file request error: ${e instanceof Error ? e.message : String(e)}`);
-        return { authorized: false, stampedCount: 0, failedCount: 0 };
+        const msg = e instanceof Error ? e.message : String(e);
+        LogError(`Secure Messaging acknowledge file request error: ${msg}`);
+        return { authorized: false, stampedCount: 0, failedCount: 0, error: msg };
     }
 }
 
@@ -929,7 +1161,8 @@ async function nudgeExternalContactViaCommunicationEngine(event: MessageNotifica
         if (!result.Success) {
             LogError(`Secure Messaging notify: send failed via ${notify.emailProvider}: ${result.Error}`);
         } else {
-            LogStatus(`Secure Messaging notify: nudged ${event.contactEmail} for thread ${formatOpaqueReference('THR', event.threadId)}.`);
+            // Zero-PII log line: never log external contactEmail.
+            LogStatus(`Secure Messaging notify: nudged external contact for thread ${formatOpaqueReference('THR', event.threadId)}.`);
         }
     } catch (e) {
         // A failing notifier must never break message persistence — swallow after logging.
@@ -941,12 +1174,13 @@ async function nudgeExternalContactViaCommunicationEngine(event: MessageNotifica
  * The unified notify hook (PRD §9 + Unified Inbox Wave 4B). Registered at server bootstrap via
  * {@link setMessageNotifier}, this fires after every live `SecureMessage` is persisted:
  *
- * - **Inbound (external contact → staff):** Notifies assigned staff thread owner(s) via
+ * - **Inbound (external contact → staff):** Notifies assigned active staff thread owner(s) via
  *   `NotificationEngine.Instance.SendNotification` (`Secure Messaging: New Inbound Message`)
  *   with generic metadata ONLY (Zero Plaintext Leakage).
  * - **Outbound (staff → external contact):**
- *   1. Stamps `ActionCompletedAt` on open `Secure Messaging: New Inbound Message` notifications
- *      for the thread (staff has replied).
+ *   1. When sent by an authenticated human staff actor (`event.actorUserId` present and not the
+ *      system user), stamps `ActionCompletedAt` on open `Secure Messaging: New Inbound Message`
+ *      notifications for the thread.
  *   2. Emails the external contact a magic-link nudge strictly via `CommunicationEngine`
  *      (external portal guests are not MJ Users and never enter `NotificationEngine`).
  */
@@ -957,9 +1191,18 @@ export async function secureMessagingNotifier(event: MessageNotification): Promi
     }
 
     if (event.direction === 'Outbound') {
-        // Staff replied to the thread — resolve any open inbound message action notifications.
-        if (isValidUuid(event.threadId)) {
-            await stampInboundMessageNotificationsCompleted(event.threadId);
+        // Only human staff replies clear open inbound message action notifications (system/automated
+        // outbound messages must not silently dismiss human staff inbox items).
+        if (isValidUuid(event.threadId) && isValidUuid(event.actorUserId)) {
+            let sysUser: UserInfo | undefined;
+            try {
+                sysUser = await getSystemUser();
+            } catch {
+                sysUser = undefined;
+            }
+            if (!isSystemUserId(event.actorUserId, sysUser)) {
+                await stampInboundMessageNotificationsCompleted(event.threadId, sysUser);
+            }
         }
         // Keep external contact portal magic-link nudges strictly on CommunicationEngine.
         await nudgeExternalContactViaCommunicationEngine(event);

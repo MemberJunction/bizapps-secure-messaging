@@ -190,19 +190,22 @@ export async function fulfillFileRequest(req: Request, res: Response): Promise<v
         );
 
         if (markComplete) {
+            const fulfilledAt = new Date();
             request.Status = 'Fulfilled';
-            request.FulfilledAt = new Date();
+            request.FulfilledAt = fulfilledAt;
             if (!(await request.Save())) {
                 res.status(500).json({ error: request.LatestResult?.CompleteMessage || 'Failed to update file request' });
                 return;
             }
             // Notify requesting staff user via Unified Inbox (Zero Plaintext Leakage — passes
-            // opaque IDs and integer fileCount only; never passes file.originalname or request.Title).
+            // opaque IDs from the verified loaded request and integer fileCount only; never
+            // passes file.originalname or request.Title).
             await notifyFileRequestFulfilled({
-                fileRequestId: requestId,
-                threadId,
+                fileRequestId: request.ID,
+                threadId: request.ThreadID,
                 requestedByUserId: request.RequestedByUserID,
                 fileCount: 1,
+                fulfilledAt,
                 contextUser: systemUser,
             });
         }
@@ -244,13 +247,19 @@ export async function acknowledgeFileRequest(req: Request, res: Response): Promi
     const expectedThreadId = typeof req.params.threadId === 'string' && req.params.threadId.length > 0
         ? req.params.threadId
         : undefined;
-    const resolveForAll = req.body?.accept === true || req.body?.complete === true;
+    const isTruthyFlag = (val: unknown): boolean =>
+        val === true || (typeof val === 'string' && val.trim().toLowerCase() === 'true');
+    const resolveForAll = isTruthyFlag(req.body?.accept) || isTruthyFlag(req.body?.complete);
 
     try {
         const result = await acknowledgeFileRequestFulfilledNotifications(requestId, staffUser, {
             resolveForAllParticipants: resolveForAll,
             expectedThreadId,
         });
+        if (result.error) {
+            res.status(500).json({ error: 'Failed to acknowledge file request' });
+            return;
+        }
         if (!result.authorized) {
             res.status(403).json({ error: 'Access denied to this file request' });
             return;

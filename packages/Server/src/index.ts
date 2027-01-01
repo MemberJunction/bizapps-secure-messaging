@@ -82,7 +82,9 @@ export {
   buildFileRequestFulfilledNotificationParams,
   sendUnifiedInboxNotification,
   resolveThreadStaffRecipients,
+  resolveAuthorizedThreadStaffUsers,
   stampNotificationsActionCompleted,
+  stampNotificationsActionCompletedBatch,
   stampInboundMessageNotificationsCompleted,
   stampFileRequestNotificationsCompleted,
   acknowledgeThreadInboundNotifications,
@@ -90,6 +92,7 @@ export {
   clearNotificationDedupCache,
   formatOpaqueReference,
   isValidUuid,
+  isSystemUserId,
 } from './services/SecureMessagingNotifier.js';
 export type {
   UnifiedInboxNotificationParams,

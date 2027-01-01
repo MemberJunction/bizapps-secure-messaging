@@ -1,5 +1,6 @@
-import { BaseEntity, EntitySaveOptions, LogError, RunView } from '@memberjunction/core';
+import { BaseEntity, EntitySaveOptions, IRunViewProvider, LogError, RunView, UserInfo } from '@memberjunction/core';
 import { EscapeSQLString, RegisterClass } from '@memberjunction/global';
+import { getSystemUser } from '@memberjunction/server';
 import {
     mjBizAppsSecureMessagingFileRequestEntity,
     mjBizAppsSecureMessagingSecureMessageEntity,
@@ -8,18 +9,31 @@ import {
 import {
     FILE_REQUESTS_ENTITY_NAME,
     SECURE_MESSAGES_ENTITY_NAME,
+    SECURE_MESSAGING_NOTIFICATION_TYPES,
     SECURE_THREADS_ENTITY_NAME,
+    isSystemUserId,
     isValidUuid,
     stampFileRequestNotificationsCompleted,
     stampInboundMessageNotificationsCompleted,
+    stampNotificationsActionCompletedBatch,
 } from '../services/SecureMessagingNotifier.js';
+
+async function getSystemUserSafe(): Promise<UserInfo | undefined> {
+    try {
+        return await getSystemUser();
+    } catch {
+        return undefined;
+    }
+}
 
 /**
  * Server-side entity subclass for `MJ_BizApps_SecureMessaging: Secure Messages`.
  *
  * Stamps `ActionCompletedAt` on open `Secure Messaging: New Inbound Message` notifications when
- * staff reads (`New -> Read`) or marks replied (`-> Replied`) an inbound message.
- * Registered at priority `10` so it deterministically supersedes the codegen base class (auto-assigned priority `1`) on MJAPI hosts regardless of import order.
+ * a human staff user reads (`New -> Read`, scoped strictly to that staff user) or marks replied
+ * (`-> Replied`, resolving open inbound notifications for the thread).
+ * Registered at priority `10` so it deterministically supersedes the codegen base class (priority `1`)
+ * on MJAPI hosts regardless of import order.
  */
 @RegisterClass(BaseEntity, SECURE_MESSAGES_ENTITY_NAME, 10)
 export class SecureMessageServerEntity extends mjBizAppsSecureMessagingSecureMessageEntity {
@@ -38,12 +52,17 @@ export class SecureMessageServerEntity extends mjBizAppsSecureMessagingSecureMes
         const saved = await super.Save(options);
         if (saved && isValidUuid(threadId)) {
             if (transitionedToReplied) {
-                // Replying resolves the thread's open inbound notifications across all participants.
-                await stampInboundMessageNotificationsCompleted(threadId, this.ContextCurrentUser);
-            } else if (transitionedToRead) {
-                // Reading resolves ONLY the acting staff member's own notification.
                 const actorUserId = this.ContextCurrentUser?.ID;
-                if (isValidUuid(actorUserId)) {
+                const sysUser = await getSystemUserSafe();
+                if (isValidUuid(actorUserId) && !isSystemUserId(actorUserId, sysUser)) {
+                    // Human staff reply resolves open inbound notifications across thread participants.
+                    await stampInboundMessageNotificationsCompleted(threadId, this.ContextCurrentUser);
+                }
+            } else if (transitionedToRead) {
+                const actorUserId = this.ContextCurrentUser?.ID;
+                const sysUser = await getSystemUserSafe();
+                // Reading resolves ONLY the acting human staff member's own notification.
+                if (isValidUuid(actorUserId) && !isSystemUserId(actorUserId, sysUser)) {
                     await stampInboundMessageNotificationsCompleted(threadId, this.ContextCurrentUser, {
                         userId: actorUserId,
                     });
@@ -57,29 +76,45 @@ export class SecureMessageServerEntity extends mjBizAppsSecureMessagingSecureMes
 /**
  * Server-side entity subclass for `MJ_BizApps_SecureMessaging: File Requests`.
  *
- * Stamps `ActionCompletedAt` on open `Secure Messaging: File Request Fulfilled` notifications when
- * staff cancels/expires a request (`-> Cancelled` / `-> Expired`) OR updates/accepts/completes an
- * already-`Fulfilled` file request (`Fulfilled -> Fulfilled`).
+ * 1. On create (`!IsSaved`), enforces `RequestedByUserID = ContextCurrentUser.ID` server-side when
+ *    created by a real non-system staff user (preventing client-supplied user-ID spoofing via GraphQL).
+ * 2. Stamps `ActionCompletedAt` on open `Secure Messaging: File Request Fulfilled` notifications when
+ *    staff cancels/expires a request (`-> Cancelled` / `-> Expired`) OR when an authenticated human
+ *    staff user explicitly mutates (`Dirty === true`) an already-`Fulfilled` file request.
  *
- * Explicitly does NOT stamp on `Pending -> Fulfilled` (that transition is the external contact
- * fulfilling the request and triggers the new notification instead).
+ * Explicitly does NOT stamp on `Pending -> Fulfilled` (external contact upload) or on non-dirty /
+ * system-user saves of a fulfilled request.
  */
 @RegisterClass(BaseEntity, FILE_REQUESTS_ENTITY_NAME, 10)
 export class FileRequestServerEntity extends mjBizAppsSecureMessagingFileRequestEntity {
     public override async Save(options?: EntitySaveOptions): Promise<boolean> {
         const wasSaved = this.IsSaved;
+        const wasDirty = this.Dirty;
         const oldStatus = this.GetFieldByName('Status')?.OldValue as string | undefined;
         const newStatus = this.Status;
-        const requestId = this.ID;
+        const actorUserId = this.ContextCurrentUser?.ID;
+        const sysUser = await getSystemUserSafe();
+        const isHumanStaffActor = isValidUuid(actorUserId) && !isSystemUserId(actorUserId, sysUser);
+
+        // Enforce server-side requester attribution on create for human staff callers so a client
+        // cannot spoof RequestedByUserID to another user via GraphQL.
+        if (!wasSaved && isHumanStaffActor) {
+            this.RequestedByUserID = actorUserId;
+        }
 
         const closedByCancelOrExpire =
             wasSaved &&
             oldStatus !== newStatus &&
             (newStatus === 'Cancelled' || newStatus === 'Expired');
         const staffAcceptedOrReviewedFulfilled =
-            wasSaved && oldStatus === 'Fulfilled' && newStatus === 'Fulfilled';
+            wasSaved &&
+            wasDirty &&
+            isHumanStaffActor &&
+            oldStatus === 'Fulfilled' &&
+            newStatus === 'Fulfilled';
 
         const saved = await super.Save(options);
+        const requestId = this.ID;
         if (saved && isValidUuid(requestId) && (closedByCancelOrExpire || staffAcceptedOrReviewedFulfilled)) {
             await stampFileRequestNotificationsCompleted(requestId, this.ContextCurrentUser);
         }
@@ -90,10 +125,9 @@ export class FileRequestServerEntity extends mjBizAppsSecureMessagingFileRequest
 /**
  * Server-side entity subclass for `MJ_BizApps_SecureMessaging: Secure Threads`.
  *
- * Stamps `ActionCompletedAt` on open `Secure Messaging: New Inbound Message` notifications when
- * staff closes, archives, or soft-deletes a thread. On soft-delete (`IsDeleted: false -> true`),
- * also resolves any open `Secure Messaging: File Request Fulfilled` notifications for the thread's
- * file requests so soft-deleted threads never leave dangling actionable items.
+ * Stamps `ActionCompletedAt` on open `Secure Messaging: New Inbound Message` AND child
+ * `Secure Messaging: File Request Fulfilled` notifications (using batched `IN (...)` stamping,
+ * zero N+1 waterfall) when staff closes, archives, or soft-deletes a thread.
  */
 @RegisterClass(BaseEntity, SECURE_THREADS_ENTITY_NAME, 10)
 export class SecureThreadServerEntity extends mjBizAppsSecureMessagingSecureThreadEntity {
@@ -115,28 +149,33 @@ export class SecureThreadServerEntity extends mjBizAppsSecureMessagingSecureThre
         if (saved && isValidUuid(threadId) && (threadClosedOrArchived || threadSoftDeleted)) {
             await stampInboundMessageNotificationsCompleted(threadId, this.ContextCurrentUser);
 
-            if (threadSoftDeleted) {
-                try {
-                    const rv = new RunView();
-                    const frRes = await rv.RunView<{ ID: string }>({
-                        EntityName: FILE_REQUESTS_ENTITY_NAME,
-                        ExtraFilter: `ThreadID = '${EscapeSQLString(threadId.trim())}'`,
-                        Fields: ['ID'],
-                        ResultType: 'simple',
-                    }, this.ContextCurrentUser);
-                    if (frRes.Success && frRes.Results) {
-                        for (const fr of frRes.Results) {
-                            if (isValidUuid(fr.ID)) {
-                                await stampFileRequestNotificationsCompleted(fr.ID, this.ContextCurrentUser);
-                            }
-                        }
+            // Batch-resolve open File Request Fulfilled notifications for child file requests in
+            // this thread (single projected RunView + chunked IN(...) stamp — no N+1 waterfall).
+            try {
+                const rv = this.ProviderToUse && 'RunView' in this.ProviderToUse
+                    ? new RunView(this.ProviderToUse as unknown as IRunViewProvider)
+                    : new RunView();
+                const frRes = await rv.RunView<{ ID: string }>({
+                    EntityName: FILE_REQUESTS_ENTITY_NAME,
+                    ExtraFilter: `ThreadID = '${EscapeSQLString(threadId.trim())}'`,
+                    Fields: ['ID'],
+                    ResultType: 'simple',
+                }, this.ContextCurrentUser);
+                if (frRes.Success && frRes.Results && frRes.Results.length > 0) {
+                    const requestIds = frRes.Results.map(fr => fr.ID).filter(isValidUuid);
+                    if (requestIds.length > 0) {
+                        await stampNotificationsActionCompletedBatch(
+                            requestIds,
+                            SECURE_MESSAGING_NOTIFICATION_TYPES.FILE_REQUEST_FULFILLED,
+                            this.ContextCurrentUser
+                        );
                     }
-                } catch (e) {
-                    LogError(
-                        `Secure Messaging soft-delete file-request notification cleanup failed: ` +
-                        `${e instanceof Error ? e.message : String(e)}`
-                    );
                 }
+            } catch (e) {
+                LogError(
+                    `Secure Messaging thread closure file-request notification cleanup failed: ` +
+                    `${e instanceof Error ? e.message : String(e)}`
+                );
             }
         }
         return saved;
