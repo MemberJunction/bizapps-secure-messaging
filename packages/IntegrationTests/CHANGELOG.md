@@ -1,5 +1,14 @@
 # @mj-biz-apps/secure-messaging-integration-tests
 
+## 7.2.0
+
+### Patch Changes
+
+- Updated dependencies [01b16d9]
+  - @mj-biz-apps/secure-messaging-server@7.2.0
+  - @mj-biz-apps/secure-messaging-core@7.2.0
+  - @mj-biz-apps/secure-messaging-entities@7.2.0
+
 ## 7.1.0
 
 ### Patch Changes
