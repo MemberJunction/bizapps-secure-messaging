@@ -130,6 +130,7 @@ export async function promoteThread(req: Request, res: Response): Promise<void> 
                 contactName: body.contactName,
                 subject: body.subject || body.messages[0]?.subject,
                 sourceChannel: body.sourceChannel,
+                createdByUserId: body.initiatedByEmail ? runAsUser.ID : undefined,
                 messages: body.messages,
             },
             runAsUser

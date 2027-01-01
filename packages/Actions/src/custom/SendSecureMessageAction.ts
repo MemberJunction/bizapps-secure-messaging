@@ -52,6 +52,7 @@ export class SendSecureMessageAction extends BaseAction {
                     subject: subject || undefined,
                     senderEmail,
                     senderName: params.ContextUser?.Name || undefined,
+                    actorUserId: params.ContextUser?.ID || undefined,
                 },
                 params.ContextUser
             );

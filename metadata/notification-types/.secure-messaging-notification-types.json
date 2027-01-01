@@ -1,0 +1,42 @@
+[
+  {
+    "fields": {
+      "Name": "Secure Messaging: New Inbound Message",
+      "Description": "Notifies assigned staff thread owners when an external contact posts a new encrypted inbound message in a secure thread. Contains generic metadata only (zero plaintext leakage).",
+      "DefaultInApp": true,
+      "DefaultEmail": true,
+      "DefaultSMS": false,
+      "AllowUserPreference": true,
+      "Icon": "fa-lock",
+      "Color": "#1F5F99",
+      "AutoExpireDays": 30,
+      "Priority": 5,
+      "DefaultPriority": "High",
+      "DefaultNeedsAction": true,
+      "WrapInBrandKit": true
+    },
+    "primaryKey": {
+      "ID": "63F41C08-DBED-49A7-AAF6-6285A0F36F68"
+    }
+  },
+  {
+    "fields": {
+      "Name": "Secure Messaging: File Request Fulfilled",
+      "Description": "Notifies the requesting staff user when an external contact uploads and completes a requested file in a secure thread. Contains generic metadata only (zero plaintext or filename leakage).",
+      "DefaultInApp": true,
+      "DefaultEmail": true,
+      "DefaultSMS": false,
+      "AllowUserPreference": true,
+      "Icon": "fa-file-shield",
+      "Color": "#2E7D32",
+      "AutoExpireDays": 30,
+      "Priority": 10,
+      "DefaultPriority": "Normal",
+      "DefaultNeedsAction": true,
+      "WrapInBrandKit": true
+    },
+    "primaryKey": {
+      "ID": "0AEB4424-D9B8-41BF-A981-F1911510DD7F"
+    }
+  }
+]

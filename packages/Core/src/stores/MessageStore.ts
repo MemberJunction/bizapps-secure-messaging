@@ -71,6 +71,8 @@ export interface CreateOutboundMessageInput {
     senderEmail: string;
     /** Optional display name for the staff sender. */
     senderName?: string;
+    /** Optional MJ User ID of the staff sender (for Unified Inbox ActionCompletedAt sync). */
+    actorUserId?: string;
 }
 
 /**
@@ -88,6 +90,8 @@ export interface MessageNotification {
     sessionId?: string;
     /** The contact's email (the party to notify on an outbound message). */
     contactEmail?: string;
+    /** Optional MJ User ID of the staff member who triggered an outbound reply. */
+    actorUserId?: string;
 }
 
 /**

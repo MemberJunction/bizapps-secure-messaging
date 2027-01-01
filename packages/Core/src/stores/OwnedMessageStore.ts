@@ -148,6 +148,7 @@ export class OwnedMessageStore implements MessageStore {
             direction: 'Outbound',
             sessionId,
             contactEmail: recipientEmail,
+            actorUserId: input.actorUserId,
         });
 
         return { messageId: entity.ID };

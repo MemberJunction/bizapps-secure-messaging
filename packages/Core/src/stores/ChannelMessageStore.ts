@@ -121,7 +121,16 @@ export class ChannelMessageStore implements MessageStore {
             throw new Error(entity.LatestResult?.CompleteMessage || 'Failed to create message');
         }
 
-        return { messageId: entity.Get('ID') as string };
+        const messageId = entity.Get('ID') as string;
+        await notifyMessage({
+            threadId,
+            messageId,
+            direction: 'Inbound',
+            sessionId: session.sessionId,
+            contactEmail: session.contactEmail,
+        });
+
+        return { messageId };
     }
 
     async createOutboundMessage(
@@ -172,6 +181,7 @@ export class ChannelMessageStore implements MessageStore {
             messageId: entity.Get('ID') as string,
             direction: 'Outbound',
             contactEmail: ref.Sender as string | undefined,
+            actorUserId: input.actorUserId,
         });
 
         return { messageId: entity.Get('ID') as string };
